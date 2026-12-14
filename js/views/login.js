@@ -14,7 +14,7 @@ window.SiAkad = window.SiAkad || {};
           </div>
           <div>
             <h1>Academy Nurul Bayan System</h1>
-            <p class="lg-lead">Manage Smarter. Growow Better.</p>
+            <p class="lg-lead">Manage Smarter.Growow Better.</p>
             <ul class="lg-roles">
               <li><span class="ic">${App.icon("dsn", 20)}</span><div><b>Admin akademik</b><span></div></li>
               <li><span class="ic">${App.icon("mk", 20)}</span><div><b>Dosen</b></span></div></li>
