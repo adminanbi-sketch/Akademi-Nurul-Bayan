@@ -13,12 +13,12 @@ window.SiAkad = window.SiAkad || {};
             <div><b>Akademi Nurul Bayan Indonesia</b><small>Sistem Informasi Akademik</small></div>
           </div>
           <div>
-            <h1>ANBI Academic System</h1>
-            <p class="lg-lead">Satu aplikasi untuk seluruh kegiatan perkuliahan. Data dikelola sekali, lalu dipakai bersama sesuai peran masing-masing.</p>
+            <h1>Academy Nurul Bayan System</h1>
+            <p class="lg-lead">Manage Smarter. Growow Better.</p>
             <ul class="lg-roles">
-              <li><span class="ic">${App.icon("dsn", 20)}</span><div><b>Admin akademik</b><span>Mengelola mahasiswa, dosen, mata kuliah, dan jadwal.</span></div></li>
-              <li><span class="ic">${App.icon("mk", 20)}</span><div><b>Dosen</b><span>Mengunggah materi, membuka presensi, dan memberi nilai.</span></div></li>
-              <li><span class="ic">${App.icon("mhs", 20)}</span><div><b>Mahasiswa</b><span>Melihat jadwal, membuka materi, dan memantau nilai.</span></div></li>
+              <li><span class="ic">${App.icon("dsn", 20)}</span><div><b>Admin akademik</b><span></div></li>
+              <li><span class="ic">${App.icon("mk", 20)}</span><div><b>Dosen</b></span></div></li>
+              <li><span class="ic">${App.icon("mhs", 20)}</span><div><b>Mahasiswa</b></span></div></li>
             </ul>
           </div>
           <div class="lg-foot">${E(App.db.inst)}</div>
@@ -27,7 +27,7 @@ window.SiAkad = window.SiAkad || {};
         <section class="lg-main">
           <div class="lg-card">
             <h2>Masuk</h2>
-            <p>Masuk dengan email terdaftar dan kata sandi Anda. Peran (admin, dosen, atau mahasiswa) dikenali otomatis.</p>
+            <p>Masuk dengan email terdaftar dan kata sandi Anda.</p>
             <div class="lg-err" id="lg-err" role="alert"></div>
             <label for="le">Email</label>
             <input id="le" type="email" autocomplete="username" placeholder="nama@email.com" onkeydown="if(event.key==='Enter')document.getElementById('lp').focus()">
