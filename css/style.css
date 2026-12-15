@@ -1389,3 +1389,16 @@ html[dir="rtl"] .mat-acts { direction: rtl; }
   }
   .mhs-table .tr-kosong, .mhs-table .tr-kosong td { display: block; width: 100%; }
 }
+
+/* ==============================================================
+   Mobile: logo halaman login di tengah dan lebih besar
+   ============================================================== */
+@media (max-width: 900px) {
+  .lg { grid-template-rows: auto 1fr; }
+  .lg-hero { align-items: center; justify-content: flex-start; text-align: center; gap: 18px; padding: 40px 22px 70px; }
+  .lg-brand { flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+  .lg-brand img { width: 112px; height: 112px; padding: 3px; box-shadow: 0 0 0 4px var(--gold), 0 10px 28px rgba(0, 0, 0, .28); }
+  .lg-brand b { font-size: 18px; letter-spacing: -.01em; }
+  .lg-brand small { font-size: 13px; margin-top: 2px; }
+  .lg-hero h1 { font-size: 26px; max-width: none; text-align: center; margin: 0 auto; }
+}
