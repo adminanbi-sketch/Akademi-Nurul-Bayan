@@ -21,8 +21,8 @@ window.SiAkad = window.SiAkad || {};
 
       ${App.S.edit ? mhsForm() : ""}
       
-      <div class="card tw" style="padding:0; overflow:hidden;">
-        <table style="min-width:100%;">
+      <div class="card tw mhs-wrap" style="padding:0; overflow:hidden;">
+        <table class="mhs-table" style="min-width:100%;">
           <thead>
             <tr>
               <th>No. Mahasiswa</th>
@@ -35,20 +35,20 @@ window.SiAkad = window.SiAkad || {};
           </thead>
           <tbody>
             ${list.length ? list.map((m) => `
-              <tr>
-                <td><span class="tag" style="background:var(--bg)">${App.escapeHtml(m.nim)}</span></td>
-                <td><b>${App.escapeHtml(m.nama)}</b></td>
-                <td>${App.escapeHtml(m.email)}</td>
-                <td><span class="pill ${(m.status||'Aktif')==='Aktif'?'ok':'warn'}">${App.escapeHtml(m.status||'Aktif')}</span></td>
-                <td><span class="pill ${App.admLunas(m)?'ok':'warn'}">${App.admLunas(m)?'Lunas':'Belum lunas'}</span></td>
-                <td style="text-align:right;">
+              <tr class="tr-mhs">
+                <td class="c-nim"><span class="tag" style="background:var(--bg)">${App.escapeHtml(m.nim)}</span></td>
+                <td class="c-nama"><b>${App.escapeHtml(m.nama)}</b></td>
+                <td class="c-email">${App.escapeHtml(m.email)}</td>
+                <td class="c-status"><span class="pill ${(m.status||'Aktif')==='Aktif'?'ok':'warn'}">${App.escapeHtml(m.status||'Aktif')}</span></td>
+                <td class="c-adm"><span class="pill ${App.admLunas(m)?'ok':'warn'}">${App.admLunas(m)?'Lunas':'Belum lunas'}</span></td>
+                <td class="c-aksi" style="text-align:right;">
                   <button class="btn g s" onclick="aturSandi('mahasiswa', ${m.id})" title="Atur kata sandi">🔑</button>
                   <button class="btn g s" onclick="editMhs(${m.id})" title="Edit">✏️</button>
                   <button class="btn d s" onclick="delMhs(${m.id})" title="Hapus">🗑️</button>
                 </td>
               </tr>
             `).join("") : `
-              <tr>
+              <tr class="tr-kosong">
                 <td colspan="6" style="text-align:center; padding:30px; color:var(--mu);">
                   <div style="font-size:30px; margin-bottom:10px;">🔍</div>
                   Data mahasiswa tidak ditemukan.
