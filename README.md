@@ -27,7 +27,7 @@ server/              auth, sync (hak akses per catatan), absen, gform, files, st
 storage/             DATA (dibuat otomatis, jangan di-commit): db.json, auth.json, files/, backups/
 index.html           Halaman utama (memuat skrip berurutan, tanpa ES Modules)
 css/style.css        Tema, layout, komponen, RTL, responsif, print
-js/core/             api.js (klien API + sinkronisasi), state.js, storage.js, i18n.js, arabic.js, recorder.js, constants.js
+js/core/             api.js (klien API + sinkronisasi), state.js, storage.js, i18n.js (mesin terjemah + RTL), i18n-ar.js (kamus Arab), arabic.js, recorder.js, constants.js
 js/views/            Satu file per halaman
 data/                Dataset kamus mufradat
 docs/                BACKEND.md, DATA-MODEL.md, UX-REFINEMENT, PHASE2/PHASE4, AI-KOREKSI
@@ -47,3 +47,9 @@ absensi hanya lewat API server dengan jam server. Batasan yang diketahui ada di 
 - Teks Arab (42 hadits Arba'in An-Nawawi) ada di `data/arbain-arab.json` (`[{no, arab}]`) dan tampil otomatis di setiap kartu hadits, tanpa perlu tombol muat atau internet. Untuk mengganti/menambah, ubah berkas JSON itu.
 - Hadits 43–50 (tambahan Ibnu Rajab) belum punya teks Arab; tambahkan entri `{no, arab}` ke berkas yang sama.
 - Periksa harakat dan isi teks sebelum dipakai mengajar (sumber berasal dari penyalinan Sunnah.com, lisensinya tidak dinyatakan jelas di repositorinya).
+
+
+## Bahasa Arab (RTL)
+- Teks sumber selalu bahasa Indonesia; `js/core/i18n.js` menerjemahkannya saat bahasa Arab dipilih (halaman login atau Pengaturan), termasuk placeholder, dialog `alert/confirm`, tanggal, dan konten yang muncul belakangan.
+- Untuk menambah/mengubah terjemahan, edit `js/core/i18n-ar.js`: `D` (kalimat persis; angka ditulis `{0}`, `{1}`), `P` (pola kalimat dinamis), `G` (glosarium kata).
+- Teks baru di kode cukup ditulis dalam bahasa Indonesia, lalu tambahkan padanannya di `D`.
