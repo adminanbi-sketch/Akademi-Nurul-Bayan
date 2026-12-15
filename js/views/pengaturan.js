@@ -12,7 +12,13 @@ window.SiAkad = window.SiAkad || {};
   function allPrefs() {
     try { return JSON.parse(localStorage.getItem(PREF_KEY) || "{}"); } catch (e) { return {}; }
   }
-  function getPrefs() { return Object.assign({}, DEFAULT_PREFS, allPrefs()[prefId()] || {}); }
+  function getPrefs() {
+    const all = allPrefs(), mine = all[prefId()];
+    const p = Object.assign({}, DEFAULT_PREFS, mine || {});
+    // Akun yang belum pernah mengatur bahasa memakai bahasa yang dipilih di halaman login.
+    if (!(mine && mine.language) && all["guest:guest"] && all["guest:guest"].language) p.language = all["guest:guest"].language;
+    return p;
+  }
   function savePrefs(patch) {
     const all = allPrefs();
     all[prefId()] = Object.assign({}, DEFAULT_PREFS, all[prefId()] || {}, patch || {});
