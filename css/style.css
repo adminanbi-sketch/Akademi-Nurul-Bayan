@@ -1305,7 +1305,7 @@ th { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 60
 .muted { color:var(--mu); font-size:12.5px; }
 
 /* ANBI UX refinement: consistent scaling, RTL and compact learning pages */
-html[dir="rtl"] #app { flex-direction: row-reverse; }
+/* (sidebar otomatis di sisi kanan pada RTL; tidak perlu row-reverse) */
 html[dir="rtl"] aside { border-right: 0; border-left: 1px solid var(--bd); }
 html[dir="rtl"] .top-left,
 html[dir="rtl"] .top-right,
@@ -1469,4 +1469,57 @@ html[dir="rtl"] .mat-acts { direction: rtl; }
   }
   .lg-card .btn:hover { transform: translateY(-1px); filter: brightness(1.08); box-shadow: 0 12px 24px -8px rgba(23, 59, 103, .65); }
   .lg-card .btn:active { transform: translateY(0); }
+}
+
+
+/* ==============================================================
+   BAHASA ARAB / RTL
+   ============================================================== */
+html[lang="ar"] :where(body, button, input, select, textarea):not(.ar):not(.kms-in-ar) {
+  font-family: "Noto Sans Arabic", "Plus Jakarta Sans", "Segoe UI", Tahoma, "Geeza Pro", system-ui, sans-serif;
+}
+html[lang="ar"] * { letter-spacing: 0 !important; }
+html[lang="ar"] [class] { text-transform: none !important; }
+html[lang="ar"] body { line-height: 1.7; }
+html[lang="ar"] h1, html[lang="ar"] h2, html[lang="ar"] h3 { line-height: 1.5; }
+
+/* Sidebar di sisi kanan */
+html[dir="rtl"] aside { border-right: 0; border-left: 1px solid var(--bd); }
+html[dir="rtl"] .nav { text-align: right; }
+html[dir="rtl"] .nav.on::before { left: auto; right: -12px; border-radius: 4px 0 0 4px; }
+html[dir="rtl"] #app.collapsed .nav.on::before { left: auto; right: -10px; }
+html[dir="rtl"] #app.collapsed .side-toggle svg { transform: none; }
+html[dir="rtl"] .side-toggle svg { transform: rotate(180deg); }
+html[dir="rtl"] .icon-btn .dot { right: auto; left: -3px; }
+html[dir="rtl"] .tabbar .tag { right: auto; left: 22%; }
+
+/* Tabel, kartu, dan penanda tepi */
+html[dir="rtl"] th, html[dir="rtl"] td { text-align: right; }
+html[dir="rtl"] .nt { border-left-width: 1px; border-left-color: var(--bd); border-right: 4px solid var(--pr); }
+html[dir="rtl"] .flow button, html[dir="rtl"] .pert-h { text-align: right; }
+html[dir="rtl"] .responsive-table .tr-abs td { text-align: left; }
+html[dir="rtl"] .responsive-table .tr-abs .mobile-label { text-align: right; }
+html[dir="rtl"] .check { text-align: right; }
+html[lang="ar"] .mhs-table .c-adm::before { content: "الوضع المالي: "; margin-right: 0; margin-left: 4px; }
+
+/* Angka, jam, email, dan tautan tetap kiri-ke-kanan agar tidak terbalik */
+html[dir="rtl"] .clk-time, html[dir="rtl"] .clk-count, html[dir="rtl"] #sidebar-clock, html[dir="rtl"] #prayer-countdown,
+html[dir="rtl"] input[type="email"], html[dir="rtl"] input[type="url"], html[dir="rtl"] input[type="password"], html[dir="rtl"] input[type="number"],
+html[dir="rtl"] input[type="time"], html[dir="rtl"] input[type="date"] { direction: ltr; unicode-bidi: isolate; }
+html[dir="rtl"] .clk-time, html[dir="rtl"] .clk-count { display: inline-block; }
+html[dir="rtl"] input[type="email"], html[dir="rtl"] input[type="url"], html[dir="rtl"] input[type="password"], html[dir="rtl"] input[type="number"] { text-align: right; }
+html[dir="rtl"] select { background-position: left 12px center; padding-left: 34px; padding-right: 12px; }
+
+/* Halaman login */
+html[dir="rtl"] .lg-roles li:hover { transform: translateX(-4px); }
+html[dir="rtl"] .lg-hero h1 { max-width: none; }
+.lg-lang { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+.lg-lang select { width: auto; min-width: 150px; padding: 7px 12px; font-size: 13px; }
+html[dir="rtl"] .lg-lang { justify-content: flex-start; }
+
+/* Menu geser (mobile) muncul dari kanan */
+@media (max-width: 820px) {
+  html[dir="rtl"] aside { left: auto !important; right: -300px; box-shadow: -4px 0 24px rgba(0, 0, 0, .3); border-left: 0; }
+  html[dir="rtl"] aside.open { transform: translateX(-300px); }
+  html[dir="rtl"] .close-sidebar-btn { right: auto; left: 16px; }
 }
