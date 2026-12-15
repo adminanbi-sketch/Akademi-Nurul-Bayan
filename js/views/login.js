@@ -16,9 +16,9 @@ window.SiAkad = window.SiAkad || {};
             <h1>Academy Nurul Bayan System</h1>
             <p class="lg-lead">Manage Smarter.Growow Better.</p>
             <ul class="lg-roles">
-              <li><span class="ic">${App.icon("dsn", 20)}</span><div><b>Admin akademik</b><span></div></li>
-              <li><span class="ic">${App.icon("mk", 20)}</span><div><b>Dosen</b></span></div></li>
-              <li><span class="ic">${App.icon("mhs", 20)}</span><div><b>Mahasiswa</b></span></div></li>
+              <li><span class="ic">${App.icon("dsn", 20)}</span><div><b>Admin akademik</b><span>Pengelolaan data, pengguna, pembayaran, dan pengaturan akademik.</span></div></li>
+              <li><span class="ic">${App.icon("mk", 20)}</span><div><b>Dosen</b><span>Mengajar, presensi, materi, dan penilaian.</span></div></li>
+              <li><span class="ic">${App.icon("mhs", 20)}</span><div><b>Mahasiswa</b><span>Belajar, absensi, kuis, nilai, dan setoran.</span></div></li>
             </ul>
           </div>
           <div class="lg-foot">${E(App.db.inst)}</div>
@@ -26,6 +26,9 @@ window.SiAkad = window.SiAkad || {};
 
         <section class="lg-main">
           <div class="lg-card">
+            <div class="lg-lang"><select id="lg-lang" aria-label="Bahasa antarmuka" onchange="changePreference('language',this.value)">
+              ${[["id","Bahasa Indonesia"],["en","English"],["ar","العربية"]].map((t) => `<option value="${t[0]}" ${(App.getPrefs ? App.getPrefs().language : "id") === t[0] ? "selected" : ""}>${t[1]}</option>`).join("")}
+            </select></div>
             <h2>Masuk</h2>
             <p>Masuk dengan email terdaftar dan kata sandi Anda.</p>
             <div class="lg-err" id="lg-err" role="alert"></div>
