@@ -52,7 +52,7 @@ window.SiAkad = window.SiAkad || {};
             <select id="pref-language" onchange="changePreference('language',this.value)">
               ${[["id","Bahasa Indonesia"],["en","English"],["ar","العربية"]].map(t => `<option value="${t[0]}" ${p.language === t[0] ? "selected" : ""}>${t[1]}</option>`).join("")}
             </select>
-            <small class="muted">Bahasa antarmuka diterapkan langsung pada menu dan komponen yang telah diterjemahkan. Istilah akademik khusus akan terus disempurnakan.</small>
+            <small class="muted"></small>
           </div>
           <div><label>Aksesibilitas</label>
             <label class="check-row"><input type="checkbox" ${p.reduceMotion ? "checked" : ""} onchange="changePreference('reduceMotion',this.checked)"> Kurangi animasi</label>
@@ -69,7 +69,7 @@ window.SiAkad = window.SiAkad || {};
         </div>
         <button class="btn" style="margin-top:8px" onclick="gantiSandi()">Ganti kata sandi</button>
         ${admin ? `<hr style="border:0;border-top:1px solid var(--bd);margin:16px 0 12px">
-        <p style="font-size:13px;color:var(--mu);margin:0 0 8px">Dosen dan mahasiswa baru belum punya kata sandi. Tombol ini membuat kata sandi acak untuk semua akun yang belum punya, lalu mengunduh daftarnya (CSV) untuk dibagikan. Kata sandi hanya tampil sekali. Untuk satu akun, pakai tombol 🔑 di menu Mahasiswa / Dosen.</p>
+        <p style="font-size:13px;color:var(--mu);margin:0 0 8px"></p>
         <button class="btn g" onclick="buatSandiMassal()">🔑 Buat kata sandi untuk akun yang belum punya</button>` : ""}
       </div>
 
