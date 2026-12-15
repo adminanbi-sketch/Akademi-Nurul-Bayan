@@ -1078,7 +1078,7 @@ aside { background: var(--side); border-right: 0; color: #fff; width: 268px; pad
 .mobile-widget .clk-row { border-color: var(--bd); }
 .mobile-widget .clk-count { color: var(--pr); }
 
-.nav-group { gap: 2px; }
+.nav-group { gap: 2px; flex: 0 0 auto; }
 .nav-label { font-size: 11.5px; font-weight: 600; color: rgba(255,255,255,.5); padding: 12px 12px 4px; }
 .nav { color: rgba(255,255,255,.8); }
 .nav:hover { background: rgba(255,255,255,.09); color: #fff; }
