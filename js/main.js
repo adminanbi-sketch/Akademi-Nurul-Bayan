@@ -20,6 +20,7 @@ window.SiAkad = window.SiAkad || {};
     dosen: ["dash", "mk", "materi", "abs"],
     mahasiswa: ["dash", "materi", "abs", "uts"]
   };
+  const TAB_LABEL = { mk: "Matkul", abs: "Absensi", uts: "Evaluasi" };
   const ROLE_LABEL = { admin: "Admin Akademik", dosen: "Dosen", mahasiswa: "Mahasiswa" };
   const initials = (n) => String(n || "?").replace(/^(Ustadz|Ust\.|Syaikh|Bpk\.)\s+/i, "").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   try { App.S.collapsed = localStorage.getItem("siakad_side") === "1"; } catch (e) {}
@@ -205,7 +206,7 @@ window.SiAkad = window.SiAkad || {};
 
     const tabKeys = TABS[App.S.role] || TABS.mahasiswa;
     const tabHtml = tabKeys.map((k) => { const n = filteredNavs.find((x) => x[0] === k); return n ? `
-      <button class="${App.S.v === k ? "on" : ""}" onclick="go('${k}')">${App.icon(iconKey(k), 22)}<span>${n[2].split(" ")[0]}</span></button>` : ""; }).join("")
+      <button class="${App.S.v === k ? "on" : ""}" onclick="go('${k}')">${App.icon(iconKey(k), 22)}<span>${TAB_LABEL[k] || n[2].split(" ")[0]}</span></button>` : ""; }).join("")
       + `<button onclick="toggleMenu()">${App.icon("more", 22)}<span>Menu</span>${unreadCount ? `<span class="tag">${unreadCount}</span>` : ""}</button>`;
 
     root.innerHTML = `
