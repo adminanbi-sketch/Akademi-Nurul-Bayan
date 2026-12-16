@@ -12,7 +12,7 @@ const STATUS = ["Hadir", "Izin", "Sakit", "Alpa"];
 const STEP_MS = 60e3, MAX_NOSCHED_MS = 3 * 3600e3;
 const S = () => secretFile.data;
 // Cara absen: "kode" (dosen menampilkan kode), "kirim" (kode dikirim otomatis ke mahasiswa), "klik" (tanpa kode)
-const modeOf = (d) => (["klik", "kirim"].includes(d.cfg.absenMode) ? d.cfg.absenMode : "kode");
+const modeOf = (d) => (["klik", "kirim", "otomatis"].includes(d.cfg.absenMode) ? d.cfg.absenMode : "kode");
 
 function parseJadwal(str) {
   const m = /^\s*([A-Za-z]+)\s*,\s*(\d{2}):(\d{2})\s*-\s*(\d{2}):(\d{2})\s*$/.exec(str || "");
@@ -79,6 +79,7 @@ function status(sess) {
       const it = { mk: k.id, buka: w.buka || !!p, tanpa: !!w.tanpa, msg: w.msg || "", kodeAktif: !!p };
       it.dalamJam = !!w.buka && !w.tanpa;                                   // sedang di dalam jam kelas (menurut jadwal)
       if (sess.role === "mahasiswa") it.sudah = d.absen.some((a) => a.m == sess.me && a.mk == k.id && a.d === now.date);
+      if (sess.role === "mahasiswa") it.tepat = p && p.batas ? Math.max(0, Math.round((p.batas - now.ms) / 1000)) : 0;
       else {
         it.diminta = Object.keys((p && p.minta) || {}).length;                // mahasiswa yang sudah menerima kode (mode kirim)
         it.hadirHariIni = d.absen.filter((a) => a.mk == k.id && a.d === now.date && (a.st || "Hadir") === "Hadir").length;
@@ -94,20 +95,23 @@ function hadir(sess, b) {
   const dibukaDosen = mode !== "klik" && !!sesiAktif(mk.id, now);   // dosen membuka presensi (mis. kelas pengganti)
   if (!w.buka && !dibukaDosen) return { ok: false, tercatat: false, msg: w.msg };
   if (d.absen.some((a) => a.m == sess.me && a.mk == mk.id && a.d === now.date)) return { ok: true, tercatat: false, msg: "Kehadiran hari ini sudah tercatat." };
-  let via;
-  if (mode === "kode" || mode === "kirim") {
+  let via, telat = false;
+  const auto = mode === "otomatis" ? sesiAktif(mk.id, now) : null;
+  if (auto && now.ms <= auto.batas) { via = "Notifikasi"; }   // tepat waktu: tanpa kode
+  else   if (mode !== "klik") {
+    telat = mode === "otomatis";
     const p = sesiAktif(mk.id, now);
-    if (!p) return { ok: false, tercatat: false, msg: mode === "kirim" ? "Dosen belum membuka presensi. Setelah dibuka, tekan Gabung Zoom atau Terima kode." : "Dosen belum membuka presensi. Tunggu hingga kode ditampilkan di kelas." };
+    if (!p) return { ok: false, tercatat: false, msg: mode !== "kode" ? "Dosen belum membuka presensi. Setelah dibuka, tekan Gabung Zoom atau Terima kode." : "Dosen belum membuka presensi. Tunggu hingga kode ditampilkan di kelas." };
     const id = sess.key + "|" + mk.id; checkAttempts(id);
     const kode = String(b.kode || "").replace(/\s+/g, ""), step = Math.floor(now.ms / STEP_MS);
-    const rahasia = mode === "kirim" ? p.secret + ":" + sess.me : p.secret;   // mode kirim: kode khusus per mahasiswa
+    const rahasia = mode !== "kode" ? p.secret + ":" + sess.me : p.secret;   // mode kirim: kode khusus per mahasiswa
     const ok = [step, step - 1].some((s) => safeEq(codeFor(rahasia, s), kode));
     if (!ok) { noteWrong(id); return { ok: false, tercatat: false, msg: "Kode presensi salah atau sudah kedaluwarsa." }; }
     attempts.delete(id); via = "Kode";
   } else {
     via = ["Zoom", "YouTube", "Auto-Join"].includes(b.via) ? b.via : "Klik";
   }
-  d.absen.push({ id: nextAbsenId(d), m: sess.me, mk: mk.id, d: now.date, w: now.hhmm, via, st: "Hadir", p: nomorPertemuan(d, mk.id, now.date), v: 1 });
+  d.absen.push({ id: nextAbsenId(d), m: sess.me, mk: mk.id, d: now.date, w: now.hhmm, via, st: "Hadir", p: nomorPertemuan(d, mk.id, now.date), v: 1, ...(telat ? { telat: 1 } : {}) });
   dbFile.save();
   return { ok: true, tercatat: true, msg: "Kehadiran tercatat pukul " + now.hhmm + "." };
 }
@@ -121,7 +125,15 @@ function buka(sess, b) {
     // Di dalam jam kelas: tutup otomatis saat jendela absen berakhir.
     // Di luar jam kelas (kelas pengganti / jadwal bergeser): tetap boleh dibuka, tutup otomatis 3 jam.
     p = { secret: randHex(16), open: now.ms, by: sess.key, exp: w.buka && !w.tanpa ? w.tutupMs : now.ms + MAX_NOSCHED_MS };
-    S().presensi[mk.id] = p; secretFile.save();
+    S().presensi[mk.id] = p;
+    const d = getDb();
+    if (modeOf(d) === "otomatis") {
+      const menit = d.cfg.absenBatas ?? 15;
+      p.batas = now.ms + menit * 60e3;
+      d.mhs.forEach((m) => { addNotif(d, `Presensi ${mk.nama} dibuka. Gabung Zoom dalam ${menit} menit agar hadir tanpa kode.`, m.id, now); d.notif[0].abs = mk.id; });
+      dbFile.save();
+    }
+    secretFile.save();
   }
   return kode(sess, { mk: mk.id });
 }
@@ -136,7 +148,7 @@ function kode(sess, q) {
   const now = clock(), mk = mustMk(q.mk); mustManage(sess, mk);
   const p = sesiAktif(mk.id, now);
   if (!p) return { aktif: false };
-  if (modeOf(getDb()) === "kirim") return { aktif: true, kirim: true, diminta: Object.keys(p.minta || {}).length, tutupDalam: Math.round((p.exp - now.ms) / 1000) };
+  if (modeOf(getDb()) !== "kode") return { aktif: true, kirim: true, diminta: Object.keys(p.minta || {}).length, tutupDalam: Math.round((p.exp - now.ms) / 1000) };
   const step = Math.floor(now.ms / STEP_MS);
   return { aktif: true, kode: codeFor(p.secret, step), sisa: Math.ceil((STEP_MS - (now.ms % STEP_MS)) / 1000), tutupDalam: Math.round((p.exp - now.ms) / 1000) };
 }
@@ -147,7 +159,7 @@ const askAt = new Map();
 function minta(sess, b) {
   mustRole(sess, "mahasiswa");
   const d = getDb(), now = clock(), mk = mustMk(b.mk);
-  if (modeOf(d) !== "kirim") throw new HttpError(409, "Pengiriman kode otomatis tidak aktif. Minta admin mengaktifkannya di Pengaturan.");
+  if (!["kirim", "otomatis"].includes(modeOf(d))) throw new HttpError(409, "Pengiriman kode otomatis tidak aktif. Minta admin mengaktifkannya di Pengaturan.");
   if (d.absen.some((a) => a.m == sess.me && a.mk == mk.id && a.d === now.date)) return { ok: true, sudah: true, msg: "Kehadiran hari ini sudah tercatat." };
   const p = sesiAktif(mk.id, now);
   if (!p) return { ok: false, msg: "Dosen belum membuka presensi. Setelah kelas dimulai dan presensi dibuka, tekan Gabung Zoom lagi." };
