@@ -9,6 +9,7 @@ window.SiAkad = window.SiAkad || {};
       ${list.length ? list.map((n) => `
         <div class="nt" style="${App.notifUnread(n) ? "" : "opacity:0.6"}">
           ${App.escapeHtml(n.t)}<br>
+          ${n.abs && App.S.role === "mahasiswa" && n.d === App.today() ? `<button class="btn s" onclick="openZoom(${+n.abs})">Gabung Zoom</button><br>` : ""}
           <small style="color:var(--mu)">${n.d}${n.w ? " " + n.w : ""}</small>
         </div>`).join("") : `<div class="card" style="text-align:center;color:var(--mu);padding:40px">Tidak ada notifikasi.</div>`}
     `;
