@@ -3,16 +3,16 @@ window.SiAkad = window.SiAkad || {};
 
 (function(App) {
   const ROLE_MENUS = {
-    admin: ["dash", "inf", "mhs", "dsn", "idc", "byr", "mk", "materi", "abs", "kz", "uts", "set", "bac", "arb", "kms", "fil", "lap", "ntf", "cfg"],
-    dosen: ["dash", "inf", "mk", "materi", "abs", "kz", "uts", "set", "arb", "fil", "lap", "ntf", "cfg"],
-    mahasiswa: ["dash", "inf", "materi", "idc", "byr", "abs", "kz", "uts", "set", "bac", "arb", "kms", "fil", "lap", "ntf", "cfg"]
+    admin: ["dash", "inf", "mhs", "dsn", "idc", "byr", "mk", "materi", "abs", "kz", "uts", "set", "bac", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"],
+    dosen: ["dash", "inf", "mk", "materi", "abs", "kz", "uts", "set", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"],
+    mahasiswa: ["dash", "inf", "materi", "idc", "byr", "abs", "kz", "uts", "set", "bac", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"]
   };
 
   const NAV_GROUPS = [
     ["Utama", ["dash", "inf"]],
     ["Data akademik", ["mhs", "dsn", "idc", "byr"]],
     ["Perkuliahan", ["mk", "materi", "abs", "kz", "uts"]],
-    ["Pembelajaran", ["set", "bac", "arb", "kms", "fil"]],
+    ["Pembelajaran", ["set", "bac", "ktb", "arb", "kms", "fil"]],
     ["Sistem", ["lap", "ntf", "cfg"]]
   ];
   const TABS = {
@@ -31,6 +31,7 @@ window.SiAkad = window.SiAkad || {};
     inf: () => App.renderPengumuman(),
     kz: () => App.renderKuis(),
     bac: () => App.renderBaca(),
+    ktb: () => App.renderKitab(),
     arb: () => App.renderArbain(),
     kms: () => App.renderKamus(),
     fil: () => App.renderBerkas(),
@@ -124,7 +125,7 @@ window.SiAkad = window.SiAkad || {};
               const confirmJoin = confirm(`[AUTO-JOIN] Kelas "${k.nama}" sedang berlangsung.\n\nKlik OK untuk membuka Zoom.`);
               if (confirmJoin) {
                 const zu = App.safeUrl(k.zoom); if (zu) window.open(zu, "_blank", "noopener");
-                if (App.S.role === "mahasiswa") App.catatKelasDibuka(k.id, "Auto-Join");
+                App.catatKelasDibuka(k.id, "Auto-Join");
               }
             }, 1000);
           }
