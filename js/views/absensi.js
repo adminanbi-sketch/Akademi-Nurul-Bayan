@@ -44,7 +44,21 @@ window.SiAkad = window.SiAkad || {};
   // Tombol hanya membuka tautan. Hadir tidak tercatat dari klik tombol (mode "kode"):
   // mahasiswa harus memasukkan kode presensi yang ditampilkan dosen di kelas.
   async function catatKelasDibuka(mkId, via) {
+    if (App.S.role === "dosen" && via === "Zoom" && modeAbsen() === "otomatis") {   // dosen masuk -> presensi terbuka
+      if (await aksi("buka", { mk: mkId })) await segarkan();
+      return;
+    }
     if (App.S.role !== "mahasiswa") return;
+    if (modeAbsen() === "otomatis") {
+      await refreshStatus(true);
+      const it = itemOf(mkId) || {};
+      if (it.sudah) return;
+      if (!it.kodeAktif) return alert("Dosen belum membuka presensi.");
+      if (!it.tepat) { await mintaKode(mkId); return; }   // terlambat: kode tampil, diketik manual
+      const r = await aksi("hadir", { mk: mkId });
+      if (r) alert(r.msg);
+      await segarkan(); return;
+    }
     if (modeAbsen() === "kirim") { await mintaKode(mkId); return; }   // kode dikirim otomatis ke mahasiswa
     if (modeAbsen() === "kode") {
       alert("Setelah masuk ke kelas, buka menu Absensi dan masukkan kode presensi yang ditampilkan dosen.");
@@ -212,6 +226,7 @@ window.SiAkad = window.SiAkad || {};
           else if (!it.buka) aksiHtml = `<small class="abs-note">${E(it.msg)}</small>`;
           else if (mode === "klik") aksiHtml = `<small class="abs-note">Tekan <b>Gabung Zoom</b> / <b>Tonton YouTube</b> pada menu Materi untuk absen.</small>`;
           else if (!it.kodeAktif) aksiHtml = `<small class="abs-note">Presensi belum dibuka dosen. Halaman ini diperbarui otomatis.</small>`;
+          else if (mode === "otomatis") aksiHtml = it.tepat ? `<div class="abs-kirim"><button class="btn s" onclick="openZoom(${k.id})">Gabung Zoom &amp; hadir</button><small class="abs-note">Tanpa kode, sisa ${Math.ceil(it.tepat / 60)} menit.</small></div>` : `<div class="abs-kirim"><button class="btn s" onclick="mintaKode(${k.id})">Ambil kode</button><small class="abs-note">Waktu tanpa kode habis. Masukkan kode Anda.</small></div>`;
           else if (mode === "kirim") aksiHtml = `<div class="abs-kirim"><button class="btn s" onclick="mintaKode(${k.id})">Terima kode</button><small class="abs-note">Atau tekan Gabung Zoom. Kode dikirim ke akun Anda.</small></div>`;
           else aksiHtml = inputKode;
           return `<div class="lrow abs-row"><div class="grow"><b>${E(k.nama)}</b><small>${it.tanpa ? "Jadwal belum diatur: absen selalu terbuka." : E(k.jadwal || "")}</small></div>${aksiHtml}</div>`;
@@ -407,6 +422,24 @@ window.SiAkad = window.SiAkad || {};
 
   function toggleFormAjukan() { App.S.absForm = !App.S.absForm; App.renderApp(); }
   function filterAbsMk(v) { App.S.absMk = v; App.renderApp(); }
+
+  // notifikasi muncul di halaman mana pun (mode otomatis)
+  const sudahTampil = {};
+  setInterval(async () => {
+    if (!App.S.logged || App.S.role !== "mahasiswa" || document.hidden) return;
+    await refreshStatus(true);
+    if (modeAbsen() !== "otomatis" || !stat || document.getElementById("kode-pop")) return;
+    const it = stat.items.find((x) => x.kodeAktif && x.tepat && !x.sudah && !sudahTampil[x.mk + stat.now.date]);
+    if (!it) return;
+    sudahTampil[it.mk + stat.now.date] = 1;
+    App.pullNow();
+    const el = document.createElement("div");
+    el.id = "kode-pop"; el.className = "sheet-bg";
+    el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Presensi dibuka"><div class="sheet-head"><b>Presensi dibuka</b><button class="btn g s" onclick="tutupPopupKode()">Nanti</button></div>
+      <p>${E(App.getMk(it.mk).nama)}. Gabung dalam ${Math.ceil(it.tepat / 60)} menit agar hadir tanpa kode.</p>
+      <button class="btn" onclick="tutupPopupKode();openZoom(${it.mk})">Gabung Zoom &amp; hadir</button></div>`;
+    document.body.appendChild(el);
+  }, 8000);
 
   Object.assign(App, { mintaKode, popupKode, tutupPopupKode, verifikasiPopupKode, salinPesanZoom, bannerKelas, kelasBerlangsung, bukaKelasBanner, renderAbsensi, submitManualAbsen, openZoom, openYouTube, catatKelasDibuka, kirimKode, bukaPresensi, tutupPresensi, jendelaAbsen: jendela, setujuiAbsen, tolakAbsen, hapusAbsen, ajukanAbsen, toggleFormAjukan, unduhLampiran, filterAbsMk });
 })(window.SiAkad);
