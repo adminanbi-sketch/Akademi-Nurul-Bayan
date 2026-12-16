@@ -13,7 +13,7 @@ window.SiAkad = window.SiAkad || {};
   const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 
   // ---------- status absen dari SERVER (jam server, bukan jam perangkat) ----------
-  let stat = null, statAt = 0, statBusy = false;
+  let stat = null, statAt = 0, statRecv = 0, statBusy = false, lastSig = "";
   const modeAbsen = () => (stat && stat.mode) || App.cfg().absenMode || "kode";
   const itemOf = (mkId) => (stat && stat.items.find((x) => x.mk == mkId)) || null;
   async function refreshStatus(force) {
@@ -21,9 +21,10 @@ window.SiAkad = window.SiAkad || {};
     statBusy = true;
     try {
       const r = await App.api("GET", "/api/absen/status", undefined, { quiet: true });
-      statAt = Date.now();
+      statAt = statRecv = Date.now();
       const before = JSON.stringify(stat && stat.items); stat = r;
-      if (before !== JSON.stringify(r.items) && (App.S.v === "abs" || App.S.v === "dash")) App.softRender();
+      // render ulang bila status presensi berubah ATAU kelas baru mulai/selesai (banner dashboard)
+      if ((before !== JSON.stringify(r.items) || sigKelas() !== lastSig) && (App.S.v === "abs" || App.S.v === "dash")) App.softRender();
     } catch (e) {} finally { statBusy = false; }
   }
   // kompatibel dengan kode lama: ringkasan jendela absen per MK
@@ -72,6 +73,8 @@ window.SiAkad = window.SiAkad || {};
   // ---------- dosen/admin: buka & tampilkan kode ----------
   const kodeData = {};
   async function bukaPresensi(mkId) {
+    const it0 = itemOf(mkId);
+    if (it0 && !it0.buka && !it0.tanpa && !confirm("Saat ini di luar jam kelas menurut jadwal.\nTetap buka presensi? (otomatis tutup dalam 3 jam)")) return;
     const r = await aksi("buka", { mk: mkId }); if (!r) return;
     kodeData[mkId] = Object.assign({ at: Date.now() }, r);
     statAt = 0; await refreshStatus(true); App.renderApp();
@@ -95,6 +98,7 @@ window.SiAkad = window.SiAkad || {};
   }
   let tick = null, poll = null;
   function stopTimers() { clearInterval(tick); clearInterval(poll); tick = poll = null; }
+  const staffView = () => App.S.role !== "mahasiswa" && (App.S.v === "abs" || App.S.v === "dash");
   function startTimers() {
     stopTimers();
     if (App.S.v !== "abs" && App.S.v !== "dash") return;
@@ -102,16 +106,16 @@ window.SiAkad = window.SiAkad || {};
     poll = setInterval(() => {
       if (document.hidden) return;
       refreshStatus(true);
-      if (App.S.role !== "mahasiswa" && App.S.v === "abs" && stat) stat.items.filter((x) => x.kodeAktif).forEach((x) => ambilKode(x.mk));
+      if (staffView() && stat) stat.items.filter((x) => x.kodeAktif).forEach((x) => ambilKode(x.mk));
     }, 6000);
     tick = setInterval(() => {
-      if (App.S.role === "mahasiswa" || App.S.v !== "abs") return;
+      if (!staffView()) return;
       Object.keys(kodeData).forEach((id) => {
         const d = kodeData[id]; paintKode(id);
         if (d && d.aktif && d.sisa - (Date.now() - d.at) / 1000 <= 0 && !d.busy) { d.busy = true; ambilKode(id); }
       });
     }, 1000);
-    if (App.S.role !== "mahasiswa" && App.S.v === "abs" && stat) stat.items.filter((x) => x.kodeAktif).forEach((x) => ambilKode(x.mk));
+    if (staffView() && stat) { Object.keys(kodeData).forEach(paintKode); stat.items.filter((x) => x.kodeAktif).forEach((x) => ambilKode(x.mk)); }
   }
   (App.afterRender = App.afterRender || []).push(() => { if (App.S.logged && (App.S.v === "abs" || App.S.v === "dash")) startTimers(); else stopTimers(); });
 
@@ -194,11 +198,74 @@ window.SiAkad = window.SiAkad || {};
           let body;
           if (!stat) body = `<small class="abs-note">Memeriksa jam server…</small>`;
           else if (it.kodeAktif) body = `<div class="abs-kode"><div class="abs-kode-num" id="kd-${k.id}">------</div><div class="abs-kode-meta">Berganti dalam <b id="ks-${k.id}">--</b> detik</div><button class="btn d s" onclick="tutupPresensi(${k.id})">Tutup presensi</button></div>`;
-          else if (!it.buka) body = `<small class="abs-note">${E(it.msg)}</small>`;
-          else body = `<button class="btn s" onclick="bukaPresensi(${k.id})">Buka presensi</button>`;
+          else body = `${!it.buka && !it.tanpa ? `<small class="abs-note">${E(it.msg)}</small>` : ""}<button class="btn s" onclick="bukaPresensi(${k.id})">${it.buka ? "Buka presensi" : "Buka presensi sekarang"}</button>`;
           return `<div class="lrow abs-row"><div class="grow"><b>${E(k.nama)}</b><small>${it.tanpa ? "Tanpa jadwal: presensi dapat dibuka kapan saja (otomatis tutup 3 jam)." : E(k.jadwal || "")}</small></div>${body}</div>`;
         }).join("") || `<div class="empty-s">Belum ada mata kuliah yang Anda ampu.</div>`}
       </div>`;
+  }
+
+  // ---------- pemberitahuan kelas berlangsung (dipakai dashboard) ----------
+  const SOON_MIN = 30;                                   // tampilkan "akan dimulai" 30 menit sebelumnya
+  const toMin = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+  function jadwalMk(k) {
+    const m = /^\s*([A-Za-z]+)\s*,\s*(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})\s*$/.exec((k && k.jadwal) || "");
+    return m ? { hari: m[1], mulai: m[2], selesai: m[3], s: toMin(m[2]), e: toMin(m[3]) } : null;
+  }
+  function jamSekarang() {                               // jam SERVER (maju mengikuti waktu sejak data diterima)
+    if (stat && stat.now && statRecv) return { hari: stat.now.hari, menit: Math.min(1439, toMin(stat.now.hhmm) + Math.floor((Date.now() - statRecv) / 60000)) };
+    const d = new Date(); return { hari: HARI[d.getDay()], menit: d.getHours() * 60 + d.getMinutes() };
+  }
+  function kelasBerlangsung() {
+    if (!App.S.logged) return [];
+    const list = App.S.role === "mahasiswa" ? App.db.mk : App.mkSaya(), t = jamSekarang(), out = [];
+    list.forEach((k) => {
+      const j = jadwalMk(k), it = itemOf(k.id) || {};
+      if (j && j.hari.toLowerCase() === t.hari.toLowerCase()) {
+        if (t.menit >= j.s && t.menit <= j.e) return out.push({ k, j, it, state: "live", sisa: j.e - t.menit });
+        if (t.menit < j.s && j.s - t.menit <= SOON_MIN) return out.push({ k, j, it, state: "soon", mulai: j.s - t.menit });
+      }
+      if (it.kodeAktif) out.push({ k, j, it, state: "extra" });   // presensi dibuka dosen di luar jadwal
+    });
+    const urut = { live: 0, extra: 1, soon: 2 };
+    return out.sort((a, b) => urut[a.state] - urut[b.state] || (a.j ? a.j.s : 0) - (b.j ? b.j.s : 0));
+  }
+  const sigKelas = () => kelasBerlangsung().map((x) => [x.k.id, x.state, x.it.kodeAktif ? 1 : 0, x.it.sudah ? 1 : 0].join(":")).join("|");
+
+  function aksiBanner(x) {
+    const k = x.k, it = x.it, mode = modeAbsen();
+    if (App.S.role === "mahasiswa") {
+      const links = [App.safeUrl(k.zoom) ? `<button class="btn s" onclick="bukaKelasBanner(${k.id},'zoom')">Gabung Zoom</button>` : "",
+                     App.safeUrl(k.yt) ? `<button class="btn s" onclick="bukaKelasBanner(${k.id},'yt')">Tonton YouTube</button>` : ""].join("");
+      let hadir;
+      if (x.state === "soon") hadir = `<small class="kls-note">Presensi dibuka saat kelas dimulai.</small>`;
+      else if (it.sudah) hadir = `<span class="pill ok">Sudah hadir</span>`;
+      else if (mode !== "kode") hadir = `<small class="kls-note">Hadir tercatat saat Anda menekan Gabung Zoom / YouTube.</small>`;
+      else if (it.kodeAktif) hadir = `<div class="abs-kode-in"><input id="kode-${k.id}" inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="Kode 6 angka" onkeydown="if(event.key==='Enter')kirimKode(${k.id})"><button class="btn s" onclick="kirimKode(${k.id})">Hadir</button></div>`;
+      else hadir = `<small class="kls-note">Menunggu dosen membuka presensi…</small>`;
+      return `${links}${hadir}<button class="btn g s" onclick="openMateri(${k.id})">Materi</button>`;
+    }
+    if (mode !== "kode") return `<small class="kls-note">Mode absen: klik tombol (tanpa kode).</small><button class="btn g s" onclick="go('abs')">Absensi</button>`;
+    const kode = it.kodeAktif
+      ? `<div class="abs-kode"><div class="abs-kode-num" id="kd-${k.id}">------</div><div class="abs-kode-meta">berganti dalam <b id="ks-${k.id}">--</b> detik</div><button class="btn d s" onclick="tutupPresensi(${k.id})">Tutup presensi</button></div>`
+      : `<button class="btn s" onclick="bukaPresensi(${k.id})">Buka presensi</button>`;
+    return `${kode}<button class="btn g s" onclick="go('abs')">Absensi</button>`;
+  }
+  function bannerKelas() {
+    const list = kelasBerlangsung(); lastSig = sigKelas();
+    if (!list.length) return "";
+    return list.map((x) => {
+      const j = x.j ? `${x.j.mulai}–${x.j.selesai}` : "";
+      const tag = x.state === "live" ? "Sedang berlangsung" : x.state === "soon" ? "Segera dimulai" : "Presensi dibuka";
+      const waktu = x.state === "live" ? `${j} • selesai ${x.sisa} menit lagi` : x.state === "soon" ? `${j} • dimulai ${x.mulai} menit lagi` : "di luar jadwal (kelas pengganti)";
+      return `<div class="kls-banner kls-${x.state}" role="status">
+        <div class="kls-head"><span class="kls-dot"></span><span class="kls-tag">${tag}</span><span class="kls-time">${waktu}</span></div>
+        <div class="kls-body"><div class="kls-info"><b>${E(x.k.nama)}</b><small>${E(App.dosenNama(x.k))}</small></div><div class="kls-act">${aksiBanner(x)}</div></div></div>`;
+    }).join("");
+  }
+  function bukaKelasBanner(mkId, key) {
+    const mk = App.getMk(mkId);
+    if (modeAbsen() === "kode") { const u = App.safeUrl(mk[key]); if (u) window.open(u, "_blank", "noopener"); return; }   // mode kode: hanya membuka tautan
+    bukaKelas(mkId, key === "zoom" ? "Zoom" : "YouTube", key);                                                           // mode klik: sekaligus mencatat hadir
   }
 
   function renderAbsensi() {
@@ -284,5 +351,5 @@ window.SiAkad = window.SiAkad || {};
   function toggleFormAjukan() { App.S.absForm = !App.S.absForm; App.renderApp(); }
   function filterAbsMk(v) { App.S.absMk = v; App.renderApp(); }
 
-  Object.assign(App, { renderAbsensi, submitManualAbsen, openZoom, openYouTube, catatKelasDibuka, kirimKode, bukaPresensi, tutupPresensi, jendelaAbsen: jendela, setujuiAbsen, tolakAbsen, hapusAbsen, ajukanAbsen, toggleFormAjukan, unduhLampiran, filterAbsMk });
+  Object.assign(App, { bannerKelas, kelasBerlangsung, bukaKelasBanner, renderAbsensi, submitManualAbsen, openZoom, openYouTube, catatKelasDibuka, kirimKode, bukaPresensi, tutupPresensi, jendelaAbsen: jendela, setujuiAbsen, tolakAbsen, hapusAbsen, ajukanAbsen, toggleFormAjukan, unduhLampiran, filterAbsMk });
 })(window.SiAkad);
