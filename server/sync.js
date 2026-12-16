@@ -5,8 +5,8 @@
 const { dbFile, db: getDb } = require("./store");
 const { maxId, clamp } = require("./util");
 
-const COLS = ["dosen", "mhs", "mk", "nilai", "setor", "notif", "kuis", "hasil", "info", "umum", "latihan", "baca", "kamus", "jenisBayar", "tagihan"];
-const NUMERIC = new Set(["dosen", "mhs", "mk", "setor", "notif", "kuis", "hasil", "info", "latihan", "baca", "kamus", "jenisBayar", "tagihan"]);
+const COLS = ["dosen", "mhs", "mk", "nilai", "setor", "notif", "kuis", "hasil", "info", "umum", "latihan", "baca", "kamus", "matan", "jenisBayar", "tagihan"];
+const NUMERIC = new Set(["dosen", "mhs", "mk", "setor", "notif", "kuis", "hasil", "info", "latihan", "baca", "kamus", "matan", "jenisBayar", "tagihan"]);
 const JENIS = ["tugas", "uts", "uas"];
 const keyOf = (col, r) => (col === "nilai" ? `${r.m}|${r.k}|${r.j}` : String(r.id));
 const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
@@ -100,6 +100,7 @@ const SPEC = {
   },
   info: own((c) => c.staff),
   umum: own((c) => c.admin),
+  matan: own((c) => c.staff),
   latihan: own((c, r) => c.staff || (c.mhs && r.by === "mahasiswa:" + c.me)),
   baca: {
     create: (c, i) => (c.mhs ? (i.m == c.me ? Object.assign({}, i, { m: c.me }) : null) : (c.staff ? i : null)),
@@ -139,7 +140,8 @@ function sanitizeCfg(x, old) {
   return {
     semester: String(x.semester || "").slice(0, 60),
     absenAwal: n(x.absenAwal, 0, 180, old.absenAwal ?? 15), absenAkhir: n(x.absenAkhir, 0, 180, old.absenAkhir ?? 15),
-    absenMode: ["klik", "kirim"].includes(x.absenMode) ? x.absenMode : "kode",
+    absenBatas: n(x.absenBatas, 1, 120, old.absenBatas ?? 15),
+    absenMode: ["klik", "kirim", "otomatis"].includes(x.absenMode) ? x.absenMode : "kode",
     pertemuan: n(x.pertemuan, 1, 60, old.pertemuan || 10), minHadir: n(x.minHadir, 0, 100, old.minHadir ?? 80),
     bobot: { tugas: n(b.tugas, 0, 100, 20), kuis: n(b.kuis, 0, 100, 20), uts: n(b.uts, 0, 100, 30), uas: n(b.uas, 0, 100, 30) }
   };
