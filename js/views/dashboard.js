@@ -209,7 +209,8 @@ window.SiAkad = window.SiAkad || {};
   }
 
   function renderDashboard() {
-    return App.S.role === "admin" ? dashAdmin() : App.S.role === "dosen" ? dashDosen() : dashMhs();
+    const banner = App.bannerKelas ? App.bannerKelas() : "";   // pemberitahuan kelas berlangsung
+    return banner + (App.S.role === "admin" ? dashAdmin() : App.S.role === "dosen" ? dashDosen() : dashMhs());
   }
   function openMkDetail(id) { App.openMateri(id); }
 
