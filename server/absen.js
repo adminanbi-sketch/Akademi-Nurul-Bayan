@@ -11,6 +11,8 @@ const { cleanup } = require("./sync");
 const STATUS = ["Hadir", "Izin", "Sakit", "Alpa"];
 const STEP_MS = 60e3, MAX_NOSCHED_MS = 3 * 3600e3;
 const S = () => secretFile.data;
+// Cara absen: "kode" (dosen menampilkan kode), "kirim" (kode dikirim otomatis ke mahasiswa), "klik" (tanpa kode)
+const modeOf = (d) => (["klik", "kirim"].includes(d.cfg.absenMode) ? d.cfg.absenMode : "kode");
 
 function parseJadwal(str) {
   const m = /^\s*([A-Za-z]+)\s*,\s*(\d{2}):(\d{2})\s*-\s*(\d{2}):(\d{2})\s*$/.exec(str || "");
@@ -71,11 +73,16 @@ function status(sess) {
   const now = clock(), d = getDb();
   const list = sess.role === "mahasiswa" ? d.mk : d.mk.filter((k) => canManage(sess, k));
   return {
-    now: { date: now.date, hhmm: now.hhmm, hari: now.hari, ms: now.ms }, mode: d.cfg.absenMode || "kode",
+    now: { date: now.date, hhmm: now.hhmm, hari: now.hari, ms: now.ms }, mode: modeOf(d),
     items: list.map((k) => {
       const w = windowState(k, now), p = sesiAktif(k.id, now);
       const it = { mk: k.id, buka: w.buka || !!p, tanpa: !!w.tanpa, msg: w.msg || "", kodeAktif: !!p };
+      it.dalamJam = !!w.buka && !w.tanpa;                                   // sedang di dalam jam kelas (menurut jadwal)
       if (sess.role === "mahasiswa") it.sudah = d.absen.some((a) => a.m == sess.me && a.mk == k.id && a.d === now.date);
+      else {
+        it.diminta = Object.keys((p && p.minta) || {}).length;                // mahasiswa yang sudah menerima kode (mode kirim)
+        it.hadirHariIni = d.absen.filter((a) => a.mk == k.id && a.d === now.date && (a.st || "Hadir") === "Hadir").length;
+      }
       return it;
     })
   };
@@ -83,17 +90,18 @@ function status(sess) {
 
 function hadir(sess, b) {
   mustRole(sess, "mahasiswa");
-  const d = getDb(), now = clock(), mk = mustMk(b.mk), w = windowState(mk, now), mode = d.cfg.absenMode || "kode";
-  const dibukaDosen = mode === "kode" && !!sesiAktif(mk.id, now);   // dosen membuka presensi (mis. kelas pengganti)
+  const d = getDb(), now = clock(), mk = mustMk(b.mk), w = windowState(mk, now), mode = modeOf(d);
+  const dibukaDosen = mode !== "klik" && !!sesiAktif(mk.id, now);   // dosen membuka presensi (mis. kelas pengganti)
   if (!w.buka && !dibukaDosen) return { ok: false, tercatat: false, msg: w.msg };
   if (d.absen.some((a) => a.m == sess.me && a.mk == mk.id && a.d === now.date)) return { ok: true, tercatat: false, msg: "Kehadiran hari ini sudah tercatat." };
   let via;
-  if (mode === "kode") {
+  if (mode === "kode" || mode === "kirim") {
     const p = sesiAktif(mk.id, now);
-    if (!p) return { ok: false, tercatat: false, msg: "Dosen belum membuka presensi. Tunggu hingga kode ditampilkan di kelas." };
+    if (!p) return { ok: false, tercatat: false, msg: mode === "kirim" ? "Dosen belum membuka presensi. Setelah dibuka, tekan Gabung Zoom atau Terima kode." : "Dosen belum membuka presensi. Tunggu hingga kode ditampilkan di kelas." };
     const id = sess.key + "|" + mk.id; checkAttempts(id);
     const kode = String(b.kode || "").replace(/\s+/g, ""), step = Math.floor(now.ms / STEP_MS);
-    const ok = [step, step - 1].some((s) => safeEq(codeFor(p.secret, s), kode));
+    const rahasia = mode === "kirim" ? p.secret + ":" + sess.me : p.secret;   // mode kirim: kode khusus per mahasiswa
+    const ok = [step, step - 1].some((s) => safeEq(codeFor(rahasia, s), kode));
     if (!ok) { noteWrong(id); return { ok: false, tercatat: false, msg: "Kode presensi salah atau sudah kedaluwarsa." }; }
     attempts.delete(id); via = "Kode";
   } else {
@@ -128,8 +136,28 @@ function kode(sess, q) {
   const now = clock(), mk = mustMk(q.mk); mustManage(sess, mk);
   const p = sesiAktif(mk.id, now);
   if (!p) return { aktif: false };
+  if (modeOf(getDb()) === "kirim") return { aktif: true, kirim: true, diminta: Object.keys(p.minta || {}).length, tutupDalam: Math.round((p.exp - now.ms) / 1000) };
   const step = Math.floor(now.ms / STEP_MS);
   return { aktif: true, kode: codeFor(p.secret, step), sisa: Math.ceil((STEP_MS - (now.ms % STEP_MS)) / 1000), tutupDalam: Math.round((p.exp - now.ms) / 1000) };
+}
+
+// Mode "kirim": mahasiswa menekan Gabung Zoom / Terima kode -> server mengirim kode miliknya sendiri.
+// Hanya berlaku saat dosen sudah membuka presensi. Kode berlaku sekitar 1-2 menit dan tidak bisa dipakai akun lain.
+const askAt = new Map();
+function minta(sess, b) {
+  mustRole(sess, "mahasiswa");
+  const d = getDb(), now = clock(), mk = mustMk(b.mk);
+  if (modeOf(d) !== "kirim") throw new HttpError(409, "Pengiriman kode otomatis tidak aktif. Minta admin mengaktifkannya di Pengaturan.");
+  if (d.absen.some((a) => a.m == sess.me && a.mk == mk.id && a.d === now.date)) return { ok: true, sudah: true, msg: "Kehadiran hari ini sudah tercatat." };
+  const p = sesiAktif(mk.id, now);
+  if (!p) return { ok: false, msg: "Dosen belum membuka presensi. Setelah kelas dimulai dan presensi dibuka, tekan Gabung Zoom lagi." };
+  const key = sess.key + "|" + mk.id, last = askAt.get(key) || 0;
+  if (Date.now() - last < 2000) throw new HttpError(429, "Tunggu sebentar sebelum meminta kode lagi.");
+  askAt.set(key, Date.now());
+  p.minta = p.minta || {};
+  if (!p.minta[sess.me]) { p.minta[sess.me] = now.ms; secretFile.save(); }
+  const step = Math.floor(now.ms / STEP_MS);
+  return { ok: true, kode: codeFor(p.secret + ":" + sess.me, step), sisa: Math.ceil((STEP_MS - (now.ms % STEP_MS)) / 1000), msg: "Kode presensi dikirim untuk akun Anda." };
 }
 
 function manual(sess, b) {
@@ -200,4 +228,4 @@ function normalize(d) {
   d.seq.absen = n;
 }
 
-module.exports = { status, hadir, buka, tutup, kode, manual, ajukan, verifikasi, hapus, normalize, parseJadwal, windowState };
+module.exports = { status, hadir, minta, buka, tutup, kode, manual, ajukan, verifikasi, hapus, normalize, parseJadwal, windowState };
