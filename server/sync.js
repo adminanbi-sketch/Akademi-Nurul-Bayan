@@ -139,7 +139,7 @@ function sanitizeCfg(x, old) {
   return {
     semester: String(x.semester || "").slice(0, 60),
     absenAwal: n(x.absenAwal, 0, 180, old.absenAwal ?? 15), absenAkhir: n(x.absenAkhir, 0, 180, old.absenAkhir ?? 15),
-    absenMode: x.absenMode === "klik" ? "klik" : "kode",
+    absenMode: ["klik", "kirim"].includes(x.absenMode) ? x.absenMode : "kode",
     pertemuan: n(x.pertemuan, 1, 60, old.pertemuan || 10), minHadir: n(x.minHadir, 0, 100, old.minHadir ?? 80),
     bobot: { tugas: n(b.tugas, 0, 100, 20), kuis: n(b.kuis, 0, 100, 20), uts: n(b.uts, 0, 100, 30), uas: n(b.uas, 0, 100, 30) }
   };
