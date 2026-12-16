@@ -124,7 +124,7 @@ window.SiAkad = window.SiAkad || {};
           </div>
         </div>
         <div class="mat-acts">
-          ${App.safeUrl(k.zoom) ? `<button class="btn ${kelola ? "g" : ""}" onclick="${mhs ? `openZoom(${k.id})` : `window.open('${E(App.safeUrl(k.zoom))}','_blank','noopener')`}">${ic("vid", 16)} Gabung Zoom</button>` : ""}
+          ${App.safeUrl(k.zoom) ? `<button class="btn ${kelola ? "g" : ""}" onclick="openZoom(${k.id})">${ic("vid", 16)} Gabung Zoom</button>` : ""}
           ${App.safeUrl(k.yt) ? `<button class="btn g" onclick="${mhs ? `openYouTube(${k.id})` : `window.open('${E(App.safeUrl(k.yt))}','_blank','noopener')`}">Tonton YouTube</button>` : ""}
           ${kelola ? `<button class="btn" onclick="bukaFormMateri()">${ic("plus", 16)} Tambah materi</button>` : ""}
         </div>
