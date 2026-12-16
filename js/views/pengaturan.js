@@ -88,11 +88,13 @@ window.SiAkad = window.SiAkad || {};
           <div><label>Jumlah pertemuan per MK</label><input id="cf-pert" type="number" min="1" value="${c.pertemuan}"></div>
           <div><label>Minimal kehadiran (%)</label><input id="cf-min" type="number" min="0" max="100" value="${c.minHadir}"></div>
           <div><label>Absen dibuka (menit sebelum kelas)</label><input id="cf-aw" type="number" min="0" max="120" value="${c.absenAwal ?? 15}"></div>
+          <div><label>Batas hadir tanpa kode (menit, mode otomatis)</label><input id="cf-bt" type="number" min="1" max="120" value="${c.absenBatas ?? 15}"></div>
           <div><label>Absen ditutup (menit setelah kelas)</label><input id="cf-ak" type="number" min="0" max="120" value="${c.absenAkhir ?? 15}"></div>
         </div>
         <label for="cf-mode" style="margin-top:10px">Cara absen mahasiswa</label>
         <select id="cf-mode">
           <option value="kode" ${(c.absenMode || "kode") === "kode" ? "selected" : ""}>Kode presensi dari dosen (disarankan)</option>
+          <option value="otomatis" ${c.absenMode === "otomatis" ? "selected" : ""}>Otomatis: dosen klik Zoom, mahasiswa dapat notifikasi; terlambat pakai kode</option>
           <option value="kirim" ${c.absenMode === "kirim" ? "selected" : ""}>Kode dikirim otomatis saat mahasiswa menekan Gabung Zoom (dosen tidak perlu membacakan)</option>
           <option value="klik" ${c.absenMode === "klik" ? "selected" : ""}>Klik Gabung Zoom / YouTube (hanya dicek jam kelas di server)</option>
         </select>
@@ -126,7 +128,7 @@ window.SiAkad = window.SiAkad || {};
     const bobot = {}; let total = 0;
     for (const j of App.JENIS_NILAI) { const v = n("cf-b-" + j[0]); if (!(v >= 0 && v <= 100)) return alert("Bobot harus 0 - 100."); bobot[j[0]] = v; total += v; }
     if (total !== 100) return alert(`Total bobot harus 100% (sekarang ${total}%).`);
-    App.db.inst = inst; App.db.cfg = Object.assign({}, App.db.cfg, { semester: document.getElementById("cf-sem").value.trim(), pertemuan: pert, minHadir: min, bobot, absenAwal: Math.max(0, +document.getElementById("cf-aw").value || 0), absenAkhir: Math.max(0, +document.getElementById("cf-ak").value || 0), absenMode: ["klik", "kirim"].includes(document.getElementById("cf-mode").value) ? document.getElementById("cf-mode").value : "kode" });
+    App.db.inst = inst; App.db.cfg = Object.assign({}, App.db.cfg, { semester: document.getElementById("cf-sem").value.trim(), pertemuan: pert, minHadir: min, bobot, absenBatas: Math.max(1, +document.getElementById("cf-bt").value || 15), absenAwal: Math.max(0, +document.getElementById("cf-aw").value || 0), absenAkhir: Math.max(0, +document.getElementById("cf-ak").value || 0), absenMode: ["klik", "kirim"].includes(document.getElementById("cf-mode").value) ? document.getElementById("cf-mode").value : "kode" });
     App.saveData(); alert("Pengaturan disimpan."); App.renderApp();
   }
   function backupData() {
