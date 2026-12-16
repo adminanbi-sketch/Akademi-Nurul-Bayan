@@ -108,7 +108,7 @@ async function api(req, res, url) {
   if (p === "/api/absen/status" && m === "GET") return send(res, 200, absen.status(sess));
   if (p === "/api/absen/kode" && m === "GET") return send(res, 200, absen.kode(sess, { mk: url.searchParams.get("mk") }));
   if (p.startsWith("/api/absen/") && m === "POST") {
-    const fn = { hadir: absen.hadir, buka: absen.buka, tutup: absen.tutup, manual: absen.manual, ajukan: absen.ajukan, verifikasi: absen.verifikasi, hapus: absen.hapus }[p.slice(11)];
+    const fn = { hadir: absen.hadir, minta: absen.minta, buka: absen.buka, tutup: absen.tutup, manual: absen.manual, ajukan: absen.ajukan, verifikasi: absen.verifikasi, hapus: absen.hapus }[p.slice(11)];
     if (!fn) throw new HttpError(404, "Tidak ditemukan.");
     return send(res, 200, fn(sess, await json(65536)));
   }
