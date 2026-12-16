@@ -74,7 +74,7 @@ function status(sess) {
     now: { date: now.date, hhmm: now.hhmm, hari: now.hari, ms: now.ms }, mode: d.cfg.absenMode || "kode",
     items: list.map((k) => {
       const w = windowState(k, now), p = sesiAktif(k.id, now);
-      const it = { mk: k.id, buka: w.buka, tanpa: !!w.tanpa, msg: w.msg || "", kodeAktif: !!p };
+      const it = { mk: k.id, buka: w.buka || !!p, tanpa: !!w.tanpa, msg: w.msg || "", kodeAktif: !!p };
       if (sess.role === "mahasiswa") it.sudah = d.absen.some((a) => a.m == sess.me && a.mk == k.id && a.d === now.date);
       return it;
     })
@@ -84,7 +84,8 @@ function status(sess) {
 function hadir(sess, b) {
   mustRole(sess, "mahasiswa");
   const d = getDb(), now = clock(), mk = mustMk(b.mk), w = windowState(mk, now), mode = d.cfg.absenMode || "kode";
-  if (!w.buka) return { ok: false, tercatat: false, msg: w.msg };
+  const dibukaDosen = mode === "kode" && !!sesiAktif(mk.id, now);   // dosen membuka presensi (mis. kelas pengganti)
+  if (!w.buka && !dibukaDosen) return { ok: false, tercatat: false, msg: w.msg };
   if (d.absen.some((a) => a.m == sess.me && a.mk == mk.id && a.d === now.date)) return { ok: true, tercatat: false, msg: "Kehadiran hari ini sudah tercatat." };
   let via;
   if (mode === "kode") {
@@ -107,10 +108,11 @@ function buka(sess, b) {
   mustRole(sess, "admin", "dosen");
   const now = clock(), mk = mustMk(b.mk); mustManage(sess, mk);
   const w = windowState(mk, now);
-  if (!w.buka) throw new HttpError(409, w.msg);
   let p = sesiAktif(mk.id, now);
   if (!p) {
-    p = { secret: randHex(16), open: now.ms, by: sess.key, exp: w.tanpa ? now.ms + MAX_NOSCHED_MS : w.tutupMs };
+    // Di dalam jam kelas: tutup otomatis saat jendela absen berakhir.
+    // Di luar jam kelas (kelas pengganti / jadwal bergeser): tetap boleh dibuka, tutup otomatis 3 jam.
+    p = { secret: randHex(16), open: now.ms, by: sess.key, exp: w.buka && !w.tanpa ? w.tutupMs : now.ms + MAX_NOSCHED_MS };
     S().presensi[mk.id] = p; secretFile.save();
   }
   return kode(sess, { mk: mk.id });
