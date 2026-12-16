@@ -5,7 +5,7 @@ window.SiAkad = window.SiAkad || {};
   const STORAGE_KEY = App.STORAGE_KEY || "siakad_v1";
   const SCHEMA = 3;
   const ADMIN_EMAIL = "admin@siakad.id";
-  const COLLECTIONS = ["dosen", "mhs", "mk", "absen", "nilai", "setor", "notif", "kuis", "hasil", "info", "umum", "latihan", "baca", "kamus", "jenisBayar", "tagihan"];
+  const COLLECTIONS = ["dosen", "mhs", "mk", "absen", "nilai", "setor", "notif", "kuis", "hasil", "info", "umum", "latihan", "baca", "kamus", "matan", "jenisBayar", "tagihan"];
   const JENIS_NILAI = [["tugas", "Tugas"], ["kuis", "Kuis"], ["uts", "UTS"], ["uas", "UAS"]];
 
   // Tanggal & jam LOKAL (bukan UTC, supaya absen pagi tidak tercatat di hari kemarin)
