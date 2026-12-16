@@ -45,6 +45,7 @@ window.SiAkad = window.SiAkad || {};
   // mahasiswa harus memasukkan kode presensi yang ditampilkan dosen di kelas.
   async function catatKelasDibuka(mkId, via) {
     if (App.S.role !== "mahasiswa") return;
+    if (modeAbsen() === "kirim") { await mintaKode(mkId); return; }   // kode dikirim otomatis ke mahasiswa
     if (modeAbsen() === "kode") {
       alert("Setelah masuk ke kelas, buka menu Absensi dan masukkan kode presensi yang ditampilkan dosen.");
       App.go("abs"); return;
@@ -67,6 +68,37 @@ window.SiAkad = window.SiAkad || {};
     if (!/^\d{6}$/.test(kode.replace(/\s+/g, ""))) return alert("Kode presensi terdiri dari 6 angka.");
     const r = await aksi("hadir", { mk: mkId, kode });
     if (r) alert(r.tercatat ? "✅ " + r.msg : r.msg);
+    await segarkan();
+  }
+
+  // ---------- mode "kirim": kode dikirim otomatis ke mahasiswa ----------
+  const fmtKode = (k) => String(k || "").replace(/(\d{3})(\d{3})/, "$1 $2");
+  function tutupPopupKode() { const el = document.getElementById("kode-pop"); if (el) el.remove(); }
+  function popupKode(mkId, r) {
+    tutupPopupKode();
+    const mk = App.getMk(mkId), el = document.createElement("div");
+    el.id = "kode-pop"; el.className = "sheet-bg";
+    el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Kode presensi">
+      <div class="sheet-head"><b>Kode presensi</b><button class="btn g s" onclick="tutupPopupKode()">Tutup</button></div>
+      <p class="muted" style="margin:6px 0 0">${E(mk.nama)}. Kode ini khusus untuk akun Anda. Masukkan kode di bawah untuk memverifikasi kehadiran.</p>
+      <div class="kode-big">${fmtKode(r.kode)}</div>
+      <div class="muted" style="text-align:center">Berlaku sekitar 1 sampai 2 menit.</div>
+      <div class="abs-kode-in" style="margin-top:14px"><input id="kp-in" inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="Ketik kode 6 angka" onkeydown="if(event.key==='Enter')verifikasiPopupKode(${mkId})"><button class="btn s" onclick="verifikasiPopupKode(${mkId})">Verifikasi</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn g s" onclick="mintaKode(${mkId})">Kode baru</button></div></div>`;
+    el.addEventListener("click", (e) => { if (e.target === el) tutupPopupKode(); });
+    document.body.appendChild(el);
+    const inp = document.getElementById("kp-in"); if (inp) inp.focus();
+  }
+  async function mintaKode(mkId) {
+    const r = await aksi("minta", { mk: mkId }); if (!r) return;
+    if (!r.ok || r.sudah) { tutupPopupKode(); alert(r.msg); await segarkan(); return; }
+    popupKode(mkId, r);
+  }
+  async function verifikasiPopupKode(mkId) {
+    const el = document.getElementById("kp-in"), kode = el ? el.value.trim() : "";
+    if (!/^\d{6}$/.test(kode.replace(/\s+/g, ""))) return alert("Kode presensi terdiri dari 6 angka.");
+    const r = await aksi("hadir", { mk: mkId, kode });
+    if (r) { if (r.tercatat) tutupPopupKode(); alert(r.tercatat ? "✅ " + r.msg : r.msg); }
     await segarkan();
   }
 
@@ -174,32 +206,53 @@ window.SiAkad = window.SiAkad || {};
         ${App.db.mk.map((k) => {
           const it = itemOf(k.id) || {};
           let aksiHtml;
+          const inputKode = `<div class="abs-kode-in"><input id="kode-${k.id}" inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="Kode 6 angka" onkeydown="if(event.key==='Enter')kirimKode(${k.id})"><button class="btn s" onclick="kirimKode(${k.id})">Hadir</button></div>`;
           if (!stat) aksiHtml = `<small class="abs-note">Memeriksa jam server…</small>`;
-          else if (it.sudah) aksiHtml = `<span class="pill ok">✓ Sudah hadir hari ini</span>`;
+          else if (it.sudah) aksiHtml = `<span class="pill ok">Sudah hadir hari ini</span>`;
           else if (!it.buka) aksiHtml = `<small class="abs-note">${E(it.msg)}</small>`;
-          else if (mode === "kode") aksiHtml = it.kodeAktif
-            ? `<div class="abs-kode-in"><input id="kode-${k.id}" inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="Kode 6 angka" onkeydown="if(event.key==='Enter')kirimKode(${k.id})"><button class="btn s" onclick="kirimKode(${k.id})">Hadir</button></div>`
-            : `<small class="abs-note">Presensi belum dibuka dosen. Halaman ini diperbarui otomatis.</small>`;
-          else aksiHtml = `<small class="abs-note">Tekan <b>Gabung Zoom</b> / <b>Tonton YouTube</b> pada menu Materi untuk absen.</small>`;
+          else if (mode === "klik") aksiHtml = `<small class="abs-note">Tekan <b>Gabung Zoom</b> / <b>Tonton YouTube</b> pada menu Materi untuk absen.</small>`;
+          else if (!it.kodeAktif) aksiHtml = `<small class="abs-note">Presensi belum dibuka dosen. Halaman ini diperbarui otomatis.</small>`;
+          else if (mode === "kirim") aksiHtml = `<div class="abs-kirim"><button class="btn s" onclick="mintaKode(${k.id})">Terima kode</button><small class="abs-note">Atau tekan Gabung Zoom. Kode dikirim ke akun Anda.</small></div>`;
+          else aksiHtml = inputKode;
           return `<div class="lrow abs-row"><div class="grow"><b>${E(k.nama)}</b><small>${it.tanpa ? "Jadwal belum diatur: absen selalu terbuka." : E(k.jadwal || "")}</small></div>${aksiHtml}</div>`;
         }).join("") || `<div class="empty-s">Belum ada mata kuliah.</div>`}
       </div>`;
   }
 
+  // Salin pesan siap tempel untuk chat Zoom (mode kode)
+  function salinPesanZoom(mkId) {
+    const d = kodeData[mkId], mk = App.getMk(mkId);
+    if (!d || !d.kode) return alert("Kode belum tersedia. Tunggu sebentar lalu coba lagi.");
+    const teks = `Kode presensi ${mk.nama}: ${fmtKode(d.kode)}\nMasukkan di menu Absensi pada aplikasi (berlaku sekitar 1 menit).`;
+    const ok = () => alert("Pesan disalin. Tempel di chat Zoom.");
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(teks).then(ok, () => prompt("Salin pesan ini:", teks));
+    else prompt("Salin pesan ini:", teks);
+  }
+
   function kartuPresensiStaf() {
     const mode = modeAbsen();
-    if (mode !== "kode") return `<div class="alert"><span style="color:var(--warn)">${ic("warn", 20)}</span><div><b>Mode absen: klik tombol</b>Admin menetapkan mode ini di Pengaturan. Kehadiran hanya dicek jam kelas di server, tanpa kode presensi. Disarankan memakai mode kode.</div></div>`;
-    const list = App.mkSaya();
+    if (mode === "klik") return `<div class="alert"><span style="color:var(--warn)">${ic("warn", 20)}</span><div><b>Mode absen: klik tombol</b>Admin menetapkan mode ini di Pengaturan. Kehadiran hanya dicek jam kelas di server, tanpa kode presensi. Disarankan memakai mode kode.</div></div>`;
+    const rank = (k) => { const i = itemOf(k.id) || {}; return i.kodeAktif ? 0 : i.dalamJam ? 1 : i.tanpa ? 3 : 2; };
+    const list = App.mkSaya().slice().sort((a, b) => rank(a) - rank(b));
+    const intro = mode === "kirim"
+      ? "Buka presensi saat kelas dimulai. Kode dikirim otomatis ke mahasiswa yang menekan Gabung Zoom, jadi Anda tidak perlu membacakan kode."
+      : "Buka presensi saat kelas berlangsung, lalu tampilkan kode di layar Zoom atau bagikan lewat chat Zoom. Mahasiswa memasukkan kode di menu Absensi.";
     return `
-      <div class="card"><div class="card-title">Presensi kelas (kode berganti tiap menit)</div>
-        <p style="font-size:13px;color:var(--mu);margin:0 0 10px">Buka presensi saat kelas berlangsung, lalu tampilkan kode di layar Zoom atau bacakan. Mahasiswa memasukkan kode di menu Absensi. Hanya yang menerima kode di kelas yang dapat hadir.</p>
+      <div class="card"><div class="card-title">Presensi kelas</div>
+        <p class="pres-intro">${intro}</p>
         ${list.map((k) => {
           const it = itemOf(k.id) || {};
-          let body;
-          if (!stat) body = `<small class="abs-note">Memeriksa jam server…</small>`;
-          else if (it.kodeAktif) body = `<div class="abs-kode"><div class="abs-kode-num" id="kd-${k.id}">------</div><div class="abs-kode-meta">Berganti dalam <b id="ks-${k.id}">--</b> detik</div><button class="btn d s" onclick="tutupPresensi(${k.id})">Tutup presensi</button></div>`;
-          else body = `${!it.buka && !it.tanpa ? `<small class="abs-note">${E(it.msg)}</small>` : ""}<button class="btn s" onclick="bukaPresensi(${k.id})">${it.buka ? "Buka presensi" : "Buka presensi sekarang"}</button>`;
-          return `<div class="lrow abs-row"><div class="grow"><b>${E(k.nama)}</b><small>${it.tanpa ? "Tanpa jadwal: presensi dapat dibuka kapan saja (otomatis tutup 3 jam)." : E(k.jadwal || "")}</small></div>${body}</div>`;
+          let chip = "", aksiHtml;
+          if (!stat) aksiHtml = `<small class="abs-note">Memeriksa jam server…</small>`;
+          else {
+            chip = it.kodeAktif ? `<span class="pill ok">Presensi dibuka</span>`
+              : it.tanpa ? `<span class="pill gold">Tanpa jadwal</span>`
+              : it.dalamJam ? `<span class="pill">Jam kelas</span>` : `<span class="pill warn">Di luar jam kelas</span>`;
+            if (it.kodeAktif && mode === "kirim") aksiHtml = `<div class="pres-live"><div class="pres-count"><b>${it.diminta || 0}</b> menerima kode • <b>${it.hadirHariIni || 0}</b> hadir</div><button class="btn d s" onclick="tutupPresensi(${k.id})">Tutup presensi</button></div>`;
+            else if (it.kodeAktif) aksiHtml = `<div class="pres-live"><div class="abs-kode-num" id="kd-${k.id}">------</div><div class="abs-kode-meta">berganti dalam <b id="ks-${k.id}">--</b> detik</div><div class="pres-btns"><button class="btn g s" onclick="salinPesanZoom(${k.id})">Salin untuk chat Zoom</button><button class="btn d s" onclick="tutupPresensi(${k.id})">Tutup presensi</button></div></div>`;
+            else aksiHtml = `<button class="btn s" onclick="bukaPresensi(${k.id})" ${it.buka || it.tanpa ? "" : `title="${E(it.msg)}"`}>Buka presensi</button>`;
+          }
+          return `<div class="pres-row${it.kodeAktif ? " on" : ""}"><div class="pres-main"><b>${E(k.nama)}</b><small>${it.tanpa ? "Tanpa jadwal tetap" : E(k.jadwal || "")}</small></div><div class="pres-chip">${chip}</div><div class="pres-act">${aksiHtml}</div></div>`;
         }).join("") || `<div class="empty-s">Belum ada mata kuliah yang Anda ampu.</div>`}
       </div>`;
   }
@@ -239,15 +292,17 @@ window.SiAkad = window.SiAkad || {};
       let hadir;
       if (x.state === "soon") hadir = `<small class="kls-note">Presensi dibuka saat kelas dimulai.</small>`;
       else if (it.sudah) hadir = `<span class="pill ok">Sudah hadir</span>`;
-      else if (mode !== "kode") hadir = `<small class="kls-note">Hadir tercatat saat Anda menekan Gabung Zoom / YouTube.</small>`;
-      else if (it.kodeAktif) hadir = `<div class="abs-kode-in"><input id="kode-${k.id}" inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="Kode 6 angka" onkeydown="if(event.key==='Enter')kirimKode(${k.id})"><button class="btn s" onclick="kirimKode(${k.id})">Hadir</button></div>`;
-      else hadir = `<small class="kls-note">Menunggu dosen membuka presensi…</small>`;
+      else if (mode === "klik") hadir = `<small class="kls-note">Hadir tercatat saat Anda menekan Gabung Zoom / YouTube.</small>`;
+      else if (!it.kodeAktif) hadir = `<small class="kls-note">Menunggu dosen membuka presensi…</small>`;
+      else if (mode === "kirim") hadir = `<button class="btn s" onclick="mintaKode(${k.id})">Terima kode</button>`;
+      else hadir = `<div class="abs-kode-in"><input id="kode-${k.id}" inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="Kode 6 angka" onkeydown="if(event.key==='Enter')kirimKode(${k.id})"><button class="btn s" onclick="kirimKode(${k.id})">Hadir</button></div>`;
       return `${links}${hadir}<button class="btn g s" onclick="openMateri(${k.id})">Materi</button>`;
     }
-    if (mode !== "kode") return `<small class="kls-note">Mode absen: klik tombol (tanpa kode).</small><button class="btn g s" onclick="go('abs')">Absensi</button>`;
-    const kode = it.kodeAktif
-      ? `<div class="abs-kode"><div class="abs-kode-num" id="kd-${k.id}">------</div><div class="abs-kode-meta">berganti dalam <b id="ks-${k.id}">--</b> detik</div><button class="btn d s" onclick="tutupPresensi(${k.id})">Tutup presensi</button></div>`
-      : `<button class="btn s" onclick="bukaPresensi(${k.id})">Buka presensi</button>`;
+    if (mode === "klik") return `<small class="kls-note">Mode absen: klik tombol (tanpa kode).</small><button class="btn g s" onclick="go('abs')">Absensi</button>`;
+    let kode;
+    if (!it.kodeAktif) kode = `<button class="btn s" onclick="bukaPresensi(${k.id})">Buka presensi</button>`;
+    else if (mode === "kirim") kode = `<span class="kls-note"><b>${it.diminta || 0}</b> menerima kode • <b>${it.hadirHariIni || 0}</b> hadir</span><button class="btn d s" onclick="tutupPresensi(${k.id})">Tutup presensi</button>`;
+    else kode = `<div class="abs-kode"><div class="abs-kode-num" id="kd-${k.id}">------</div><div class="abs-kode-meta">berganti dalam <b id="ks-${k.id}">--</b> detik</div><button class="btn g s" onclick="salinPesanZoom(${k.id})">Salin untuk chat Zoom</button><button class="btn d s" onclick="tutupPresensi(${k.id})">Tutup presensi</button></div>`;
     return `${kode}<button class="btn g s" onclick="go('abs')">Absensi</button>`;
   }
   function bannerKelas() {
@@ -290,7 +345,9 @@ window.SiAkad = window.SiAkad || {};
     const info = isMhs ? `
       <div class="alert" style="background:var(--pr-soft);border-left-color:var(--pr);color:var(--tx)"><div>
         <b style="color:var(--pr-dark)">Cara absen</b>
-        ${modeAbsen() === "kode"
+        ${modeAbsen() === "kirim"
+          ? `Setelah dosen membuka presensi, tekan <b>Gabung Zoom</b> atau <b>Terima kode</b>. Kode presensi dikirim otomatis ke akun Anda; masukkan kode itu untuk memverifikasi kehadiran. Kode berlaku sekitar 1 sampai 2 menit.`
+          : modeAbsen() === "kode"
           ? `Masuk ke kelas (Zoom/YouTube), lalu masukkan <b>kode presensi</b> yang ditampilkan dosen pada kartu di bawah. Kode hanya aktif saat dosen membuka presensi dan di dalam jam kelas (mulai ${c.absenAwal ?? 15} menit sebelum sampai ${c.absenAkhir ?? 15} menit setelah kelas, menurut jam server).`
           : `Hadir tercatat saat Anda menekan <b>Gabung Zoom</b> atau <b>Tonton YouTube</b> pada jam kelas menurut jam server.`}
         Jika berhalangan, ajukan izin atau sakit di bawah.</div></div>
@@ -351,5 +408,5 @@ window.SiAkad = window.SiAkad || {};
   function toggleFormAjukan() { App.S.absForm = !App.S.absForm; App.renderApp(); }
   function filterAbsMk(v) { App.S.absMk = v; App.renderApp(); }
 
-  Object.assign(App, { bannerKelas, kelasBerlangsung, bukaKelasBanner, renderAbsensi, submitManualAbsen, openZoom, openYouTube, catatKelasDibuka, kirimKode, bukaPresensi, tutupPresensi, jendelaAbsen: jendela, setujuiAbsen, tolakAbsen, hapusAbsen, ajukanAbsen, toggleFormAjukan, unduhLampiran, filterAbsMk });
+  Object.assign(App, { mintaKode, popupKode, tutupPopupKode, verifikasiPopupKode, salinPesanZoom, bannerKelas, kelasBerlangsung, bukaKelasBanner, renderAbsensi, submitManualAbsen, openZoom, openYouTube, catatKelasDibuka, kirimKode, bukaPresensi, tutupPresensi, jendelaAbsen: jendela, setujuiAbsen, tolakAbsen, hapusAbsen, ajukanAbsen, toggleFormAjukan, unduhLampiran, filterAbsMk });
 })(window.SiAkad);
