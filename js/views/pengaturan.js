@@ -93,6 +93,7 @@ window.SiAkad = window.SiAkad || {};
         <label for="cf-mode" style="margin-top:10px">Cara absen mahasiswa</label>
         <select id="cf-mode">
           <option value="kode" ${(c.absenMode || "kode") === "kode" ? "selected" : ""}>Kode presensi dari dosen (disarankan)</option>
+          <option value="kirim" ${c.absenMode === "kirim" ? "selected" : ""}>Kode dikirim otomatis saat mahasiswa menekan Gabung Zoom (dosen tidak perlu membacakan)</option>
           <option value="klik" ${c.absenMode === "klik" ? "selected" : ""}>Klik Gabung Zoom / YouTube (hanya dicek jam kelas di server)</option>
         </select>
         <label style="margin-top:10px">Bobot nilai akhir (total harus 100%)</label>
@@ -125,7 +126,7 @@ window.SiAkad = window.SiAkad || {};
     const bobot = {}; let total = 0;
     for (const j of App.JENIS_NILAI) { const v = n("cf-b-" + j[0]); if (!(v >= 0 && v <= 100)) return alert("Bobot harus 0 - 100."); bobot[j[0]] = v; total += v; }
     if (total !== 100) return alert(`Total bobot harus 100% (sekarang ${total}%).`);
-    App.db.inst = inst; App.db.cfg = Object.assign({}, App.db.cfg, { semester: document.getElementById("cf-sem").value.trim(), pertemuan: pert, minHadir: min, bobot, absenAwal: Math.max(0, +document.getElementById("cf-aw").value || 0), absenAkhir: Math.max(0, +document.getElementById("cf-ak").value || 0), absenMode: document.getElementById("cf-mode").value === "klik" ? "klik" : "kode" });
+    App.db.inst = inst; App.db.cfg = Object.assign({}, App.db.cfg, { semester: document.getElementById("cf-sem").value.trim(), pertemuan: pert, minHadir: min, bobot, absenAwal: Math.max(0, +document.getElementById("cf-aw").value || 0), absenAkhir: Math.max(0, +document.getElementById("cf-ak").value || 0), absenMode: ["klik", "kirim"].includes(document.getElementById("cf-mode").value) ? document.getElementById("cf-mode").value : "kode" });
     App.saveData(); alert("Pengaturan disimpan."); App.renderApp();
   }
   function backupData() {
