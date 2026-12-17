@@ -3,7 +3,7 @@ window.SiAkad = window.SiAkad || {};
 
 (function(App) {
   const ROLE_MENUS = {
-    admin: ["dash", "inf", "mhs", "dsn", "idc", "byr", "mk", "materi", "abs", "kz", "uts", "set", "bac", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"],
+    admin: ["dash", "inf", "mhs", "dsn", "idc", "byr", "mk", "materi", "abs", "kz", "uts", "set", "psn", "bac", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"],
     dosen: ["dash", "inf", "mk", "materi", "abs", "kz", "uts", "set", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"],
     mahasiswa: ["dash", "inf", "materi", "idc", "byr", "abs", "kz", "uts", "set", "bac", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"]
   };
@@ -12,7 +12,7 @@ window.SiAkad = window.SiAkad || {};
     ["Utama", ["dash", "inf"]],
     ["Data akademik", ["mhs", "dsn", "idc", "byr"]],
     ["Perkuliahan", ["mk", "materi", "abs", "kz", "uts"]],
-    ["Pembelajaran", ["set", "bac", "ktb", "arb", "kms", "fil"]],
+    ["Pembelajaran", ["psn", "set", "bac", "ktb", "arb", "kms", "fil"]],
     ["Sistem", ["lap", "ntf", "cfg"]]
   ];
   const TABS = {
@@ -31,6 +31,7 @@ window.SiAkad = window.SiAkad || {};
     inf: () => App.renderPengumuman(),
     kz: () => App.renderKuis(),
     bac: () => App.renderBaca(),
+    psn: () => App.renderPesan(),
     ktb: () => App.renderKitab(),
     arb: () => App.renderArbain(),
     kms: () => App.renderKamus(),
@@ -201,7 +202,7 @@ window.SiAkad = window.SiAkad || {};
         ${n[0] === "ntf" && unreadCount ? `<span class="tag">${unreadCount}</span>` : ""}
       </button>`;
     const navHtml = NAV_GROUPS.map(([label, keys]) => {
-      const items = filteredNavs.filter((n) => keys.includes(n[0]));
+      const items = filteredNavs.filter((n) => keys.includes(n[0]) && n[0] !== "arb");
       return items.length ? `<div class="nav-label">${label}</div>${items.map(navBtn).join("")}` : "";
     }).join("");
 
