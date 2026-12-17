@@ -44,13 +44,13 @@ window.SiAkad = window.SiAkad || {};
   // Tombol hanya membuka tautan. Hadir tidak tercatat dari klik tombol (mode "kode"):
   // mahasiswa harus memasukkan kode presensi yang ditampilkan dosen di kelas.
   async function catatKelasDibuka(mkId, via) {
-    if (App.S.role === "dosen" && via === "Zoom" && modeAbsen() === "otomatis") {   // dosen masuk -> presensi terbuka
+    if (App.S.role !== "mahasiswa" && via === "Zoom" && modeAbsen() === "otomatis") {   // dosen masuk -> presensi terbuka
       if (await aksi("buka", { mk: mkId })) await segarkan();
       return;
     }
     if (App.S.role !== "mahasiswa") return;
     if (modeAbsen() === "otomatis") {
-      await refreshStatus(true);
+      statBusy = false; await refreshStatus(true);
       const it = itemOf(mkId) || {};
       if (it.sudah) return;
       if (!it.kodeAktif) return alert("Dosen belum membuka presensi.");
