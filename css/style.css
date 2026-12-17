@@ -1574,3 +1574,38 @@ html[dir="rtl"] .lg-lang { justify-content: flex-start; }
   .pres-btns { justify-content: stretch; } .pres-btns .btn { flex: 1; }
   .pres-row.on { margin: 4px 0; }
 }
+
+@media (min-width: 641px) { .pres-live.pres-ringkas { flex-direction: row; align-items: center; gap: 14px; } }
+@media (max-width: 640px) {
+  .mhs-table .tr-mhs { padding: 8px 10px !important; gap: 2px 8px !important; margin-bottom: 6px !important; }
+  .mhs-table .c-email, .mhs-table .c-adm::before { display: none !important; }
+  .mhs-table .c-nama { font-size: 14px; }
+  .mhs-table .btn { padding: 4px 8px; min-height: 0; }
+  table:has(.tr-mk), table:has(.tr-mk) tbody { display: block; width: 100%; min-width: 0 !important; }
+  table:has(.tr-mk) thead { display: none; }
+  .tr-mk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 9px 10px; border-bottom: 1px solid var(--bd); }
+  .tr-mk td { display: block; padding: 0 !important; border: 0 !important; width: auto !important; }
+  .tr-mk td:first-child { flex: 1 0 100%; }
+  .tr-mk td:nth-child(3) { display: none; }
+  .tr-mk .td-aksi { margin-left: auto; }
+}
+
+/* kartu presensi desktop: kolom rata */
+@media (min-width: 641px) {
+  .pres-row { grid-template-columns: minmax(0, 1fr) 140px 420px; }
+  .pres-row .pres-act .pres-live { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; }
+  .pres-row .pres-btns { display: flex; gap: 8px; }
+}
+/* daftar ringkas di HP */
+@media (max-width: 640px) {
+  .mhs-table .tr-mhs { grid-template-areas: "nama nama nama" "nim status aksi" !important; grid-template-columns: auto auto 1fr !important; }
+  .mhs-table .c-nim { justify-self: start !important; }
+  .mhs-table .c-adm { display: none !important; }
+  .mhs-table .c-aksi { margin: 0 !important; padding: 0 !important; border: 0 !important; gap: 4px !important; }
+  .mhs-table .c-aksi .btn, .tr-mk .btn { padding: 4px 8px !important; font-size: 11.5px !important; min-height: 0 !important; }
+  .tr-mk { padding: 6px 8px !important; gap: 2px 6px !important; font-size: 12.5px; }
+  .responsive-table .tr-abs { display: flex !important; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 8px 10px !important; margin: 0 0 6px !important; font-size: 12.5px; }
+  .responsive-table .tr-abs td { display: block; padding: 0 !important; border: 0 !important; width: auto !important; text-align: left !important; }
+  .responsive-table .tr-abs .mobile-label, .responsive-table .tr-abs td:nth-child(2), .responsive-table .tr-abs td:nth-child(6), .responsive-table .tr-abs td:nth-child(1) br, .responsive-table .tr-abs td:nth-child(1) small { display: none !important; }
+  .responsive-table .tr-abs td:nth-child(3) { order: -1; flex: 1 0 100%; font-weight: 700; }
+}
