@@ -128,7 +128,7 @@ window.SiAkad = window.SiAkad || {};
     const bobot = {}; let total = 0;
     for (const j of App.JENIS_NILAI) { const v = n("cf-b-" + j[0]); if (!(v >= 0 && v <= 100)) return alert("Bobot harus 0 - 100."); bobot[j[0]] = v; total += v; }
     if (total !== 100) return alert(`Total bobot harus 100% (sekarang ${total}%).`);
-    App.db.inst = inst; App.db.cfg = Object.assign({}, App.db.cfg, { semester: document.getElementById("cf-sem").value.trim(), pertemuan: pert, minHadir: min, bobot, absenBatas: Math.max(1, +document.getElementById("cf-bt").value || 15), absenAwal: Math.max(0, +document.getElementById("cf-aw").value || 0), absenAkhir: Math.max(0, +document.getElementById("cf-ak").value || 0), absenMode: ["klik", "kirim"].includes(document.getElementById("cf-mode").value) ? document.getElementById("cf-mode").value : "kode" });
+    App.db.inst = inst; App.db.cfg = Object.assign({}, App.db.cfg, { semester: document.getElementById("cf-sem").value.trim(), pertemuan: pert, minHadir: min, bobot, absenBatas: Math.max(1, +document.getElementById("cf-bt").value || 15), absenAwal: Math.max(0, +document.getElementById("cf-aw").value || 0), absenAkhir: Math.max(0, +document.getElementById("cf-ak").value || 0), absenMode: ["klik", "kirim", "otomatis"].includes(document.getElementById("cf-mode").value) ? document.getElementById("cf-mode").value : "kode" });
     App.saveData(); alert("Pengaturan disimpan."); App.renderApp();
   }
   function backupData() {
