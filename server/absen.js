@@ -105,7 +105,7 @@ function hadir(sess, b) {
     const id = sess.key + "|" + mk.id; checkAttempts(id);
     const kode = String(b.kode || "").replace(/\s+/g, ""), step = Math.floor(now.ms / STEP_MS);
     const rahasia = mode !== "kode" ? p.secret + ":" + sess.me : p.secret;   // mode kirim: kode khusus per mahasiswa
-    const ok = [step, step - 1].some((s) => safeEq(codeFor(rahasia, s), kode));
+    const ok = (mode === "otomatis" ? [step, step - 1, 0] : [step, step - 1]).some((s) => safeEq(codeFor(rahasia, s), kode));
     if (!ok) { noteWrong(id); return { ok: false, tercatat: false, msg: "Kode presensi salah atau sudah kedaluwarsa." }; }
     attempts.delete(id); via = "Kode";
   } else {
@@ -130,7 +130,7 @@ function buka(sess, b) {
     if (modeOf(d) === "otomatis") {
       const menit = d.cfg.absenBatas ?? 15;
       p.batas = now.ms + menit * 60e3;
-      d.mhs.forEach((m) => { addNotif(d, `Presensi ${mk.nama} dibuka. Gabung Zoom dalam ${menit} menit agar hadir tanpa kode.`, m.id, now); d.notif[0].abs = mk.id; });
+      d.mhs.forEach((m) => { const k = codeFor(p.secret + ":" + m.id, 0); addNotif(d, `Presensi ${mk.nama} dibuka. Gabung Zoom dalam ${menit} menit agar hadir tanpa kode. Jika terlambat, masukkan kode ${k}.`, m.id, now); Object.assign(d.notif[0], { abs: mk.id, kode: k }); });
       dbFile.save();
     }
     secretFile.save();
