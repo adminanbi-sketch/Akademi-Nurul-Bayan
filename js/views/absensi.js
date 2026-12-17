@@ -16,15 +16,17 @@ window.SiAkad = window.SiAkad || {};
   let stat = null, statAt = 0, statRecv = 0, statBusy = false, lastSig = "";
   const modeAbsen = () => (stat && stat.mode) || App.cfg().absenMode || "kode";
   const itemOf = (mkId) => (stat && stat.items.find((x) => x.mk == mkId)) || null;
+  const menit = (k, v) => (k === "tepat" ? Math.ceil(v / 60) : v);
+  const presensiAktif = (mkId) => { const it = itemOf(mkId); return !!(it && it.kodeAktif && !it.sudah); };
   async function refreshStatus(force) {
     if (statBusy || !App.S.logged || (!force && Date.now() - statAt < 8000)) return;
     statBusy = true;
     try {
       const r = await App.api("GET", "/api/absen/status", undefined, { quiet: true });
       statAt = statRecv = Date.now();
-      const before = JSON.stringify(stat && stat.items); stat = r;
+      const before = JSON.stringify(stat && [stat.mode, stat.items]); stat = r;
       // render ulang bila status presensi berubah ATAU kelas baru mulai/selesai (banner dashboard)
-      if ((before !== JSON.stringify(r.items) || sigKelas() !== lastSig) && (App.S.v === "abs" || App.S.v === "dash")) App.softRender();
+      if ((JSON.stringify([stat.mode, stat.items], menit) !== JSON.stringify(JSON.parse(before || "null"), menit) || sigKelas() !== lastSig) && ["abs", "dash", "ntf", "psn"].includes(App.S.v)) App.softRender();
     } catch (e) {} finally { statBusy = false; }
   }
   // kompatibel dengan kode lama: ringkasan jendela absen per MK
@@ -138,6 +140,7 @@ window.SiAkad = window.SiAkad || {};
   function paintKode(mkId) {
     const d = kodeData[mkId], k = document.getElementById("kd-" + mkId), s = document.getElementById("ks-" + mkId);
     if (!d || !k) return;
+    if (d.kirim) { statAt = 0; refreshStatus(true); return; }   // mode di server sudah berbeda: muat ulang tampilan
     if (d.aktif === false) { k.textContent = "------"; return; }
     k.textContent = String(d.kode || "").replace(/(\d{3})(\d{3})/, "$1 $2");
     if (s) s.textContent = Math.max(0, Math.round(d.sisa - (Date.now() - d.at) / 1000));
@@ -263,7 +266,7 @@ window.SiAkad = window.SiAkad || {};
             chip = it.kodeAktif ? `<span class="pill ok">Presensi dibuka</span>`
               : it.tanpa ? `<span class="pill gold">Tanpa jadwal</span>`
               : it.dalamJam ? `<span class="pill">Jam kelas</span>` : `<span class="pill warn">Di luar jam kelas</span>`;
-            if (it.kodeAktif && mode === "kirim") aksiHtml = `<div class="pres-live"><div class="pres-count"><b>${it.diminta || 0}</b> menerima kode • <b>${it.hadirHariIni || 0}</b> hadir</div><button class="btn d s" onclick="tutupPresensi(${k.id})">Tutup presensi</button></div>`;
+            if (it.kodeAktif && mode !== "kode") aksiHtml = `<div class="pres-live pres-ringkas"><div class="pres-count">${mode === "kirim" ? `<b>${it.diminta || 0}</b> menerima kode • ` : ""}<b>${it.hadirHariIni || 0}</b> hadir</div><button class="btn d s" onclick="tutupPresensi(${k.id})">Tutup presensi</button></div>`;
             else if (it.kodeAktif) aksiHtml = `<div class="pres-live"><div class="abs-kode-num" id="kd-${k.id}">------</div><div class="abs-kode-meta">berganti dalam <b id="ks-${k.id}">--</b> detik</div><div class="pres-btns"><button class="btn g s" onclick="salinPesanZoom(${k.id})">Salin untuk chat Zoom</button><button class="btn d s" onclick="tutupPresensi(${k.id})">Tutup presensi</button></div></div>`;
             else aksiHtml = `<button class="btn s" onclick="bukaPresensi(${k.id})" ${it.buka || it.tanpa ? "" : `title="${E(it.msg)}"`}>Buka presensi</button>`;
           }
@@ -316,7 +319,7 @@ window.SiAkad = window.SiAkad || {};
     if (mode === "klik") return `<small class="kls-note">Mode absen: klik tombol (tanpa kode).</small><button class="btn g s" onclick="go('abs')">Absensi</button>`;
     let kode;
     if (!it.kodeAktif) kode = `<button class="btn s" onclick="bukaPresensi(${k.id})">Buka presensi</button>`;
-    else if (mode === "kirim") kode = `<span class="kls-note"><b>${it.diminta || 0}</b> menerima kode • <b>${it.hadirHariIni || 0}</b> hadir</span><button class="btn d s" onclick="tutupPresensi(${k.id})">Tutup presensi</button>`;
+    else if (mode !== "kode") kode = `<span class="kls-note"><b>${it.hadirHariIni || 0}</b> hadir</span><button class="btn d s" onclick="tutupPresensi(${k.id})">Tutup presensi</button>`;
     else kode = `<div class="abs-kode"><div class="abs-kode-num" id="kd-${k.id}">------</div><div class="abs-kode-meta">berganti dalam <b id="ks-${k.id}">--</b> detik</div><button class="btn g s" onclick="salinPesanZoom(${k.id})">Salin untuk chat Zoom</button><button class="btn d s" onclick="tutupPresensi(${k.id})">Tutup presensi</button></div>`;
     return `${kode}<button class="btn g s" onclick="go('abs')">Absensi</button>`;
   }
@@ -441,5 +444,5 @@ window.SiAkad = window.SiAkad || {};
     document.body.appendChild(el);
   }, 8000);
 
-  Object.assign(App, { mintaKode, popupKode, tutupPopupKode, verifikasiPopupKode, salinPesanZoom, bannerKelas, kelasBerlangsung, bukaKelasBanner, renderAbsensi, submitManualAbsen, openZoom, openYouTube, catatKelasDibuka, kirimKode, bukaPresensi, tutupPresensi, jendelaAbsen: jendela, setujuiAbsen, tolakAbsen, hapusAbsen, ajukanAbsen, toggleFormAjukan, unduhLampiran, filterAbsMk });
+  Object.assign(App, { presensiAktif, mintaKode, popupKode, tutupPopupKode, verifikasiPopupKode, salinPesanZoom, bannerKelas, kelasBerlangsung, bukaKelasBanner, renderAbsensi, submitManualAbsen, openZoom, openYouTube, catatKelasDibuka, kirimKode, bukaPresensi, tutupPresensi, jendelaAbsen: jendela, setujuiAbsen, tolakAbsen, hapusAbsen, ajukanAbsen, toggleFormAjukan, unduhLampiran, filterAbsMk });
 })(window.SiAkad);
