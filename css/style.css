@@ -1609,3 +1609,26 @@ html[dir="rtl"] .lg-lang { justify-content: flex-start; }
   .responsive-table .tr-abs .mobile-label, .responsive-table .tr-abs td:nth-child(2), .responsive-table .tr-abs td:nth-child(6), .responsive-table .tr-abs td:nth-child(1) br, .responsive-table .tr-abs td:nth-child(1) small { display: none !important; }
   .responsive-table .tr-abs td:nth-child(3) { order: -1; flex: 1 0 100%; font-weight: 700; }
 }
+
+/* HP: kartu matkul, mahasiswa, dan absen satu gaya */
+@media (max-width: 640px) {
+  .card.tw:has(.tr-mhs), .card.tw:has(.tr-mk), .card:has(.tr-abs) { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; overflow: visible !important; }
+  table:has(.tr-mhs), table:has(.tr-mhs) tbody, table:has(.tr-abs), table:has(.tr-abs) tbody { display: block; width: 100%; min-width: 0 !important; padding: 0 !important; margin: 0 !important; }
+  .mhs-table .tr-mhs, .tr-mk, .responsive-table .tr-mk, .responsive-table .tr-abs { background: var(--card) !important; border: 1px solid var(--bd) !important; border-radius: 12px !important; padding: 10px 12px !important; margin: 0 0 8px !important; box-shadow: var(--sh-sm); text-align: left; }
+  .tr-mk, .responsive-table .tr-mk { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center !important; justify-content: flex-start; gap: 4px 8px !important; }
+  .responsive-table .tr-mk td { text-align: left !important; margin: 0 !important; }
+  .responsive-table .tr-mk td > div { margin: 0 !important; }
+  .responsive-table .tr-mk td:first-child, .responsive-table .tr-mk td:nth-child(2) { flex: 1 0 100%; }
+  .responsive-table .tr-mk td:first-child { font-weight: 700; font-size: 14px; }
+  .responsive-table .tr-mk td:nth-child(2) { color: var(--mu); }
+  .responsive-table .tr-mk .td-aksi { display: flex !important; margin-left: auto !important; width: auto !important; }
+}
+@media (max-width: 640px) {
+  .responsive-table .tr-abs { flex-direction: row !important; flex-wrap: wrap; align-items: center !important; justify-content: flex-start; gap: 4px 8px !important; }
+  .responsive-table .tr-abs td { text-align: left !important; margin: 0 !important; }
+  .responsive-table .tr-abs td:nth-child(3) { flex: 1 0 100%; font-size: 14px; }
+  .responsive-table .tr-abs td:nth-child(1) b { font-weight: 400; color: var(--mu); }
+  .responsive-table .tr-abs td:nth-child(7) { display: none !important; }
+  .responsive-table .tr-abs td:nth-child(7):has(button) { display: block !important; }
+  .responsive-table .tr-abs td:nth-child(8) { margin-left: auto !important; }
+}
