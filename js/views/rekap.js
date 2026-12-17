@@ -7,7 +7,7 @@ window.SiAkad = window.SiAkad || {};
   function renderPesan() {
     const list = App.db.notif.filter((n) => n.kode && n.to == App.S.me);
     return list.map((n) => `<div class="card"><small style="color:var(--mu)">${E(App.getMk(n.abs).nama)} · ${n.d} ${n.w || ""}</small>
-      <p>${E(n.t)}</p>${n.d === App.today() ? `<button class="btn s" onclick="openZoom(${+n.abs})">Gabung Zoom</button>` : ""}</div>`).join("")
+      <p>${E(n.t)}</p>${n.d === App.today() && App.presensiAktif(n.abs) ? `<button class="btn s" onclick="openZoom(${+n.abs})">Gabung Zoom</button>` : `<small style="color:var(--mu)">Presensi sudah berakhir atau Anda sudah hadir.</small>`}</div>`).join("")
       || `<div class="card">Belum ada pesan kode presensi.</div>`;
   }
 
