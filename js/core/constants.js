@@ -83,6 +83,7 @@ window.SiAkad.NAV_ITEMS = [
   ["uts", svg("uts"), "UTS / Evaluasi"],
   ["set", svg("set"), "Setoran Tilawah"],
   ["bac", svg("bac"), "Latihan Baca"],
+  ["psn", svg("kms"), "Pesan"],
   ["ktb", svg("arb"), "Hadis & Matan"],
   ["arb", svg("arb"), "Hadits Arba'in"],
   ["kms", svg("kms"), "Kamus Mufradat"],
