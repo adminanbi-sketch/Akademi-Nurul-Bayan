@@ -3,9 +3,9 @@ window.SiAkad = window.SiAkad || {};
 
 (function(App) {
   const ROLE_MENUS = {
-    admin: ["dash", "inf", "mhs", "dsn", "idc", "byr", "mk", "materi", "abs", "kz", "uts", "set", "psn", "bac", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"],
+    admin: ["dash", "inf", "mhs", "dsn", "idc", "byr", "mk", "materi", "abs", "kz", "uts", "set", "bac", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"],
     dosen: ["dash", "inf", "mk", "materi", "abs", "kz", "uts", "set", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"],
-    mahasiswa: ["dash", "inf", "materi", "idc", "byr", "abs", "kz", "uts", "set", "bac", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"]
+    mahasiswa: ["dash", "inf", "psn", "materi", "idc", "byr", "abs", "kz", "uts", "set", "bac", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"]
   };
 
   const NAV_GROUPS = [
