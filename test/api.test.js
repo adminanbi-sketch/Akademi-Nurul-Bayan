@@ -137,3 +137,20 @@ const hh = (min) => String(Math.floor(((min % 1440) + 1440) % 1440 / 60)).padSta
   console.log(`\n${pass} lulus, ${fail} gagal`); if (fail) console.log(out);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); console.log(out); srv.kill(); process.exit(1); });
+console.log("Chat");
+// admin kirim ke admin:umum, mahasiswa tidak boleh lihat
+r = await A.call("POST", "/api/sync", { data: { chat: [{ id: 1, ruang: "admin:umum", isi: "Halo staf", nama: "Admin", d: "2026-01-01", w: "10:00" }] }, known: {} });
+ok(r.j.db.chat.length === 1, "admin kirim chat internal");
+r = await M.call("POST", "/api/sync", { data: {} });
+ok(!r.j.db.chat.some((c) => c.ruang === "admin:umum"), "mahasiswa tidak melihat admin:umum");
+// mahasiswa kirim ke kelas MK
+r = await M.call("POST", "/api/sync", { data: { chat: [{ id: 2, ruang: "mk:1", isi: "Tanya Ust", nama: "Ahmad", d: "2026-01-01", w: "10:05" }] }, known: {} });
+ok(r.j.db.chat.some((c) => c.ruang === "mk:1" && c.isi === "Tanya Ust"), "mahasiswa kirim chat kelas");
+// mahasiswa kirim ke DM yang bukan miliknya → ditolak
+r = await M.call("POST", "/api/sync", { data: { chat: [{ id: 3, ruang: "dm:1:2", isi: "Salah", nama: "Ahmad", d: "2026-01-01", w: "10:06" }] }, known: {} });
+r = await A.call("POST", "/api/sync", {});
+ok(!r.j.db.chat.some((c) => c.id === 3), "mahasiswa tidak bisa kirim DM bukan miliknya");
+// dosen kirim ke MK bukan miliknya → ditolak
+r = await D.call("POST", "/api/sync", { data: { chat: [{ id: 4, ruang: "mk:2", isi: "Lintas", nama: "Ust A", d: "2026-01-01", w: "10:07" }] }, known: {} });
+r = await A.call("POST", "/api/sync", {});
+ok(!r.j.db.chat.some((c) => c.id === 4), "dosen tidak bisa kirim ke MK lain");
