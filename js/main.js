@@ -3,7 +3,6 @@ window.SiAkad = window.SiAkad || {};
 
 (function(App) {
   const ROLE_MENUS = {
-    // === CHAT === tambah "chat"
     admin: ["dash", "inf", "mhs", "dsn", "idc", "byr", "mk", "materi", "abs", "chat", "kz", "uts", "set", "bac", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"],
     dosen: ["dash", "inf", "mk", "materi", "abs", "chat", "kz", "uts", "set", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"],
     mahasiswa: ["dash", "inf", "psn", "materi", "chat", "idc", "byr", "abs", "kz", "uts", "set", "bac", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"]
@@ -12,7 +11,6 @@ window.SiAkad = window.SiAkad || {};
   const NAV_GROUPS = [
     ["Utama", ["dash", "inf"]],
     ["Data akademik", ["mhs", "dsn", "idc", "byr"]],
-    // === CHAT === tambah "chat" di Perkuliahan
     ["Perkuliahan", ["mk", "materi", "abs", "chat", "kz", "uts"]],
     ["Pembelajaran", ["psn", "set", "bac", "ktb", "arb", "kms", "fil"]],
     ["Sistem", ["lap", "ntf", "cfg"]]
@@ -22,7 +20,7 @@ window.SiAkad = window.SiAkad || {};
     dosen: ["dash", "mk", "materi", "abs"],
     mahasiswa: ["dash", "materi", "abs", "uts"]
   };
-  const TAB_LABEL = { mk: "Matkul", abs: "Absensi", uts: "Evaluasi", chat: "Chat" }; // === CHAT === label tab
+  const TAB_LABEL = { mk: "Matkul", abs: "Absensi", uts: "Evaluasi", chat: "Chat" };
   const ROLE_LABEL = { admin: "Admin Akademik", dosen: "Dosen", mahasiswa: "Mahasiswa" };
   const initials = (n) => String(n || "?").replace(/^(Ustadz|Ust\.|Syaikh|Bpk\.)\s+/i, "").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   try { App.S.collapsed = localStorage.getItem("siakad_side") === "1"; } catch (e) {}
@@ -30,7 +28,6 @@ window.SiAkad = window.SiAkad || {};
   const VIEW_MAP = {
     dash: () => App.renderDashboard(),
     materi: () => App.renderMateri(),
-    // === CHAT ===
     chat: () => App.renderChat(),
     inf: () => App.renderPengumuman(),
     kz: () => App.renderKuis(),
@@ -65,7 +62,6 @@ window.SiAkad = window.SiAkad || {};
   let autoJoinInterval = null;
   let joinedClassesToday = {};
 
-  // --- FUNGSI API JADWAL SHOLAT ---
   const PRAYER_KEY = "siakad_prayer";
   function applyPrayer(city, t) {
     prayerData.location = city;
@@ -77,7 +73,6 @@ window.SiAkad = window.SiAkad || {};
     document.querySelectorAll("#prayer-location").forEach((el) => el.textContent = city);
   }
 
-  // Jadwal sholat: diambil sekali per hari lalu disimpan (hemat jaringan)
   async function fetchPrayerTimes() {
     isPrayerFetched = true;
     try {
@@ -100,7 +95,6 @@ window.SiAkad = window.SiAkad || {};
     }
   }
 
-  // --- FUNGSI AI AUTO-JOIN ZOOM ---
   function startAutoJoinWatcher() {
     if (autoJoinInterval) clearInterval(autoJoinInterval);
     autoJoinInterval = setInterval(() => {
@@ -139,8 +133,6 @@ window.SiAkad = window.SiAkad || {};
     }, 10000);
   }
 
-  // --- FUNGSI UTAMA ---
-  // Tema, ukuran teks, dan bahasa dikelola oleh preferensi pengguna (pengaturan.js)
   function applyTheme() { if (App.applyPreferences) App.applyPreferences(); }
 
   function toggleTheme() {
@@ -171,6 +163,14 @@ window.SiAkad = window.SiAkad || {};
     const el = document.getElementById("app"); if (el) el.classList.toggle("collapsed", App.S.collapsed);
   }
 
+  function toggleNavGroup(label) {
+    let f = {};
+    try { f = JSON.parse(localStorage.getItem("siakad_nav_fold") || "{}"); } catch (e) {}
+    f[label] = !(f[label] === true);
+    try { localStorage.setItem("siakad_nav_fold", JSON.stringify(f)); } catch (e) {}
+    renderApp();
+  }
+
   function renderApp() {
     applyTheme();
     if (App.recorder) App.recorder.release(App.S.v);
@@ -186,7 +186,6 @@ window.SiAkad = window.SiAkad || {};
     if (!allowedMenus.includes(App.S.v)) App.S.v = "dash";
 
     const unreadCount = App.unreadCount();
-    // === CHAT === jumlah belum dibaca
     const chatUnread = App.chatUnread ? App.chatUnread() : 0;
     const currentNav = filteredNavs.find((n) => n[0] === App.S.v) || filteredNavs[0];
     const viewFn = VIEW_MAP[App.S.v] || VIEW_MAP.dash;
@@ -208,9 +207,22 @@ window.SiAkad = window.SiAkad || {};
         ${n[0] === "ntf" && unreadCount ? `<span class="tag">${unreadCount}</span>` : ""}
         ${n[0] === "chat" && chatUnread ? `<span class="tag">${chatUnread}</span>` : ""}
       </button>`;
+
+    // === SIDEBAR HP: grup menu bisa dilipat; font tetap ===
+    const isMobile = window.matchMedia("(max-width: 820px)").matches;
+    let folded = {};
+    try { folded = JSON.parse(localStorage.getItem("siakad_nav_fold") || "{}"); } catch (e) {}
     const navHtml = NAV_GROUPS.map(([label, keys]) => {
       const items = filteredNavs.filter((n) => keys.includes(n[0]) && n[0] !== "arb");
-      return items.length ? `<div class="nav-label">${label}</div>${items.map(navBtn).join("")}` : "";
+      if (!items.length) return "";
+      const adaAktif = items.some((n) => n[0] === App.S.v);
+      const terbuka = !isMobile || adaAktif || folded[label] === true;
+      return `<div class="nav-group-wrap">
+        <button class="nav-label nav-fold" onclick="toggleNavGroup('${label}')" aria-expanded="${terbuka}">
+          <span>${label}</span><span class="nav-fold-ic">${terbuka ? "▾" : "▸"}</span>
+        </button>
+        <div class="nav-group" style="${terbuka ? "" : "display:none"}">${items.map(navBtn).join("")}</div>
+      </div>`;
     }).join("");
 
     const tabKeys = TABS[App.S.role] || TABS.mahasiswa;
@@ -231,7 +243,7 @@ window.SiAkad = window.SiAkad || {};
 
           <div class="side-widget sidebar-widget-container">${widgetClockHtml()}</div>
 
-          <div class="nav-group">${navHtml}</div>
+          <div class="nav-scroll"><div class="nav-group">${navHtml}</div></div>
 
           <div class="nav-tools">
             <button class="nav side-toggle" onclick="toggleSide()" title="Perkecil / perbesar menu"><span class="nav-icon">${App.icon("chev")}</span><span class="nav-text">Perkecil menu</span></button>
@@ -271,7 +283,7 @@ window.SiAkad = window.SiAkad || {};
     (App.afterRender || []).forEach((f) => { try { f(); } catch (e) { console.error(e); } });
   }
 
-  const ICON_KEY = { dash: "dash", mhs: "mhs", mk: "mk", materi: "mat", abs: "abs", uts: "uts", chat: "chat" }; // === CHAT ===
+  const ICON_KEY = { dash: "dash", mhs: "mhs", mk: "mk", materi: "mat", abs: "abs", uts: "uts", chat: "chat" };
   const iconKey = (k) => ICON_KEY[k] || "dash";
 
   function startClock() {
@@ -330,16 +342,14 @@ window.SiAkad = window.SiAkad || {};
   }
 
   async function logout() {
-    // Reset semua state tampilan sementara agar tidak "bocor" ke akun berikutnya
     if (App.recorder) App.recorder.cancel();
-    try { await App.syncNow(); } catch (e) {}              // kirim perubahan terakhir sebelum keluar
+    try { await App.syncNow(); } catch (e) {}
     try { await App.api("POST", "/api/logout", {}, { quiet: true }); } catch (e) {}
     ["kz", "kview", "kf", "lap", "fscope", "infoForm", "edit", "mkx", "bc", "kq", "kfc", "kform", "kopen", "klim"].forEach((k) => { App.S[k] = null; });
     App.resetSession();
     if (App.devMode) { try { App.devAccounts = (await App.api("GET", "/api/dev/accounts", undefined, { quiet: true })).akun; } catch (e) {} }
     renderApp();
   }
-  // Sesi habis / dicabut di server (mis. kata sandi diganti)
   App.onSessionLost = () => {
     if (!App.S.logged) return;
     App.resetSession();
@@ -348,12 +358,10 @@ window.SiAkad = window.SiAkad || {};
   };
   function toggleMenu() { App.S.open = !App.S.open; renderApp(); }
 
-  Object.assign(App, { applyTheme, toggleTheme, go, renderApp, handleSearch, logout, toggleMenu, toggleSide });
+  Object.assign(App, { applyTheme, toggleTheme, go, renderApp, handleSearch, logout, toggleMenu, toggleSide, toggleNavGroup });
   Object.assign(window, App);
 
-  // --- INISIALISASI APLIKASI ---
   async function initApp() {
-    // Tampilkan loading screen sementara
     const root = document.getElementById("root");
     if (root) {
       root.innerHTML = `
@@ -365,13 +373,11 @@ window.SiAkad = window.SiAkad || {};
       `;
     }
 
-    // Pulihkan sesi (cookie) bila masih sah, lalu tampilkan aplikasi
     if (App.applyPreferences) App.applyPreferences();
     if (App.loadData) await App.loadData();
     safeRender();
   }
 
-  // Jika render gagal, tampilkan pesan error (bukan layar putih)
   function safeRender() {
     try { renderApp(); }
     catch (e) {
