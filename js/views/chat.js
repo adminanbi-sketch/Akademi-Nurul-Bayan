@@ -107,4 +107,69 @@ window.SiAkad = window.SiAkad || {};
                 <div class="chat-bubble ${saya ? "me" : "them"}">
                   ${!saya ? `<div class="chat-from">${E(ch.nama || ch.role)}</div>` : ""}
                   <div class="chat-isi">${E(ch.isi)}</div>
-                  <div class="chat-meta">${E(ch
+                  <div class="chat-meta">${E(ch.d || "")} ${E(ch.w || "")}</div>
+                </div>
+              </div>`;
+            }).join("") : `<div class="empty-s">Belum ada pesan. Mulai percakapan.</div>`}
+          </div>
+          <div class="chat-compose">
+            <input id="chat-in" placeholder="Tulis pesan..." onkeydown="if(event.key==='Enter')chatKirim()">
+            <button class="btn" onclick="chatKirim()">Kirim</button>
+          </div>
+        </div>
+      </div>`;
+    setTimeout(() => { const box = document.getElementById("chat-pesan"); if (box) box.scrollTop = box.scrollHeight; }, 50);
+    return html;
+  }
+
+  function chatPilih(id) { App.S.chat = Object.assign({}, App.S.chat, { ruang: id }); App.renderApp(); }
+
+  function chatKirim() {
+    const el = document.getElementById("chat-in");
+    if (!el) return;
+    const isi = el.value.trim();
+    if (!isi) return;
+    const ruang = (App.S.chat || {}).ruang;
+    if (!ruang) return;
+    const pesan = {
+      id: App.nextId(list()),
+      ruang, dari: App.userKey(), role: App.S.role,
+      nama: namaSaya(), isi,
+      d: App.today(), w: App.timeNow(), baca: {}
+    };
+    list().push(pesan);
+    App.saveData();
+
+    // Notifikasi untuk penerima
+    if (App.addNotification) {
+      if (ruang.startsWith("dm:")) {
+        const p = ruang.split(":");
+        const other = String(p[1]) === String(App.S.me) ? p[2] : p[1];
+        if (App.S.role === "mahasiswa") App.addNotification(`💬 Pesan baru dari ${namaSaya()}.`, "staff");
+        else App.addNotification(`💬 Pesan baru dari ${namaSaya()}.`, other);
+      } else if (ruang.startsWith("mk:")) {
+        const mkId = +ruang.slice(3);
+        const mk = (App.db.mk || []).find((k) => k.id == mkId);
+        if (App.S.role === "mahasiswa") App.addNotification(`💬 Pesan baru di kelas ${mk ? mk.nama : ""} dari ${namaSaya()}.`, "staff");
+        else App.addNotification(`💬 Pesan baru di kelas ${mk ? mk.nama : ""}.`, "all");
+      } else if (ruang.startsWith("admin:")) {
+        if (App.S.role === "admin") {
+          const parts = ruang.split(":");
+          const target = parts[1] === "mhs" || parts[1] === "dosen" ? parts[2] : null;
+          if (target) App.addNotification(`💬 Pesan baru dari Admin.`, target);
+        } else {
+          App.addNotification(`💬 Pesan baru dari ${namaSaya()}.`, "staff");
+        }
+      }
+    }
+    el.value = "";
+    App.renderApp();
+  }
+
+  function chatUnread() {
+    const k = App.userKey();
+    return list().filter((ch) => canSee(ch) && !(ch.baca && ch.baca[k])).length;
+  }
+
+  Object.assign(App, { renderChat, chatPilih, chatKirim, chatUnread });
+})(window.SiAkad);
