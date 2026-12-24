@@ -21,7 +21,6 @@ function context(sess) {
 }
 
 // ---------- CHAT: ruang & hak lihat ----------
-// ruang: "mk:<id>" | "dm:<idA>:<idB>" | "admin:mhs:<id>" | "admin:dosen:<id>" | "admin:umum"
 function canSeeChat(c, ch, d) {
   const r = String(ch.ruang || "");
   if (c.admin) return true;
@@ -60,7 +59,6 @@ function canSendChat(c, ruang, d) {
 }
 
 // ---------- aturan per koleksi ----------
-// create(c,i) -> catatan yang disimpan | null ; update(c,s,i) -> catatan hasil | null (pertahankan versi server) ; del(c,s) -> boolean
 const own = (f) => ({
   create: (c, i) => (f(c, i) ? i : null),
   update: (c, s, i) => (f(c, s) && f(c, i) ? i : null),
@@ -68,7 +66,6 @@ const own = (f) => ({
 });
 const staffMk = (field) => (c, r) => c.admin || (c.dosen && c.canMk(r[field]));
 
-// Pembayaran: hanya admin yang boleh menulis. Nilai dibersihkan agar angka tidak negatif / bukan angka.
 const num = (v) => (Number.isFinite(+v) && +v > 0 ? Math.round(+v) : 0);
 const str = (v, n) => String(v == null ? "" : v).slice(0, n);
 function cleanJenis(i) { return { id: i.id, nama: str(i.nama, 80), nominal: num(i.nominal), periode: i.periode === "semester" ? "semester" : "sekali", ket: str(i.ket, 200), aktif: i.aktif !== false }; }
@@ -90,7 +87,7 @@ const SPEC = {
     update: (c, s, i) => {
       if (c.admin) return i;
       if (c.dosen && c.canMk(s.id)) return Object.assign({}, i, { id: s.id, nama: s.nama, dosen_id: s.dosen_id, dosen: s.dosen, utFiles: Object.assign({}, i.utFiles, s.utFiles) });
-      if (c.mhs) { // mahasiswa hanya boleh mengubah berkas tugasnya sendiri
+      if (c.mhs) {
         const u = Object.assign({}, s.utFiles), mine = isObj(i.utFiles) ? i.utFiles[c.me] : null;
         if (isObj(mine)) u[c.me] = { id: String(mine.id || ""), n: String(mine.n || "").slice(0, 200), size: +mine.size || 0, s: String(mine.s || ""), d: String(mine.d || "") }; else delete u[c.me];
         return Object.assign({}, s, { utFiles: u });
@@ -101,13 +98,13 @@ const SPEC = {
   nilai: {
     create: (c, i) => {
       if (!staffMk("k")(c, i) || !JENIS.includes(i.j) || !Number.isFinite(+i.n)) return null;
-      return { m: +i.m, k: +i.k, j: i.j, n: clamp(Math.round(+i.n), 0, 100) };   // src "gform" tidak bisa dipalsukan
+      return { m: +i.m, k: +i.k, j: i.j, n: clamp(Math.round(+i.n), 0, 100) };
     },
     update: (c, s, i) => {
       if (!staffMk("k")(c, s) || !staffMk("k")(c, i)) return null;
-      if (i.src === "gform") return s;                                          // bulatan balik dari server: abaikan
+      if (i.src === "gform") return s;
       if (!Number.isFinite(+i.n)) return null;
-      return { m: s.m, k: s.k, j: s.j, n: clamp(Math.round(+i.n), 0, 100) };   // menimpa nilai Google Form = koreksi manual
+      return { m: s.m, k: s.k, j: s.j, n: clamp(Math.round(+i.n), 0, 100) };
     },
     del: (c, s) => staffMk("k")(c, s)
   },
@@ -121,12 +118,13 @@ const SPEC = {
   },
   notif: {
     create: (c, i) => (c.staff || i.to === "staff" ? Object.assign({}, i, { rb: {} }) : null),
-    update: (c, s, i) => {   // semua pengguna hanya boleh mengubah penanda baca miliknya
+    update: (c, s, i) => {
       const rb = Object.assign({}, s.rb);
       if (isObj(i.rb) && i.rb[c.key]) rb[c.key] = 1;
       return Object.assign({}, s, { rb });
     },
-    del: (c) => c.staff
+    // === FIX === semua user boleh menghapus notif yang ditujukan untuknya / terlihat olehnya
+    del: (c, s) => c.staff || s.to === "all" || s.to === undefined || s.to === "staff" || String(s.to) === String(c.me)
   },
   kuis: own(staffMk("mk")),
   hasil: {
@@ -147,7 +145,6 @@ const SPEC = {
     del: (c, s) => (c.mhs ? s.m == c.me : c.staff)
   },
   kamus: own((c, r) => (r.u === "umum" ? c.staff : r.u === c.key)),
-  // === CHAT ===
   chat: {
     create: (c, i) => {
       const d = getDb();
@@ -166,7 +163,6 @@ const SPEC = {
       };
     },
     update: (c, s, i) => {
-      // semua pengguna hanya boleh mengubah penanda baca miliknya
       const baca = Object.assign({}, s.baca);
       if (isObj(i.baca) && i.baca[c.key]) baca[c.key] = 1;
       return Object.assign({}, s, { baca });
@@ -185,13 +181,13 @@ function mergeCollection(col, srv, inc, known, c) {
     const k = key(s);
     if (iMap.has(k)) {
       const i = iMap.get(k);
-      if (numeric && !known.has(k)) { out.push(s); collide.push(i); }      // id sama dibuat bersamaan oleh orang lain
+      if (numeric && !known.has(k)) { out.push(s); collide.push(i); }
       else out.push(spec.update(c, s, i) || s);
     } else if (known.has(k) && spec.del(c, s)) { /* dihapus oleh klien */ }
     else out.push(s);
   }
   for (const [k, i] of iMap) if (!sMap.has(k) && !known.has(k)) { const r = spec.create(c, i); if (r) out.push(r); }
-  if (collide.length) {                                                       // beri nomor baru agar tidak saling menimpa
+  if (collide.length) {
     let n = Math.max(maxId(out), maxId(srv)) + 1;
     collide.forEach((i) => { const r = spec.create(c, i); if (r) out.push(Object.assign({}, r, { id: n++ })); });
   }
@@ -212,12 +208,11 @@ function sanitizeCfg(x, old) {
   };
 }
 
-// Terapkan perubahan klien. payload: { data:{koleksi...}, known:{koleksi:[kunci]} }
 function apply(sess, payload) {
   const d = getDb(), c = context(sess);
   const data = isObj(payload && payload.data) ? payload.data : {}, known = isObj(payload && payload.known) ? payload.known : {};
   COLS.forEach((col) => {
-    if (!Array.isArray(data[col])) return;                                    // koleksi tidak dikirim = tidak diubah
+    if (!Array.isArray(data[col])) return;
     d[col] = mergeCollection(col, d[col] || [], data[col], new Set((known[col] || []).map(String)), c);
   });
   if (c.admin) {
@@ -225,14 +220,12 @@ function apply(sess, payload) {
     if (typeof data.inst === "string" && data.inst.trim()) d.inst = data.inst.trim().slice(0, 120);
   }
   if (isObj(data.hafal) && Array.isArray(data.hafal[c.key])) { d.hafal = d.hafal || {}; d.hafal[c.key] = data.hafal[c.key].filter(Number.isFinite).slice(0, 20000); }
-  // nomor urut tidak pernah mundur
   d.seq = d.seq || {};
   [...COLS, "absen"].forEach((col) => { if (Array.isArray(d[col])) d.seq[col] = Math.max(+d.seq[col] || 0, isObj(data.seq) ? +data.seq[col] || 0 : 0, maxId(d[col])); });
   cleanup(d);
   dbFile.save();
 }
 
-// hapus berantai: absensi/nilai milik mahasiswa atau mata kuliah yang sudah tidak ada
 function cleanup(d) {
   const mh = new Set(d.mhs.map((m) => m.id)), mk = new Set(d.mk.map((k) => k.id));
   d.absen = d.absen.filter((a) => mh.has(a.m) && mk.has(a.mk));
@@ -242,7 +235,6 @@ function cleanup(d) {
   d.baca = d.baca.filter((b) => mh.has(b.m));
   d.tagihan = (d.tagihan || []).filter((t) => mh.has(t.m));
   if (d.notif.length > 500) d.notif.length = 500;
-  // === CHAT === hapus ruang MK / admin yang sudah tidak ada, dan batasi ukuran
   d.chat = (d.chat || []).filter((ch) => {
     const r = String(ch.ruang || "");
     if (r.startsWith("mk:")) return mk.has(+r.slice(3));
@@ -253,7 +245,6 @@ function cleanup(d) {
   if (d.chat.length > 5000) d.chat.length = 5000;
 }
 
-// ---------- tampilan data per peran (data milik orang lain tidak dikirim) ----------
 function view(sess) {
   const d = getDb(), c = context(sess), me = c.me;
   const out = Object.assign({}, d);
@@ -263,7 +254,6 @@ function view(sess) {
   out.notif = d.notif.filter(visNotif);
   out.kamus = d.kamus.filter((x) => x.u === "umum" || x.u === c.key);
   out.hafal = { [c.key]: (d.hafal || {})[c.key] || [] };
-  // === CHAT === filter per peran
   out.chat = (d.chat || []).filter((ch) => canSeeChat(c, ch, d));
   if (c.admin) return out;
   if (c.dosen) {
@@ -272,12 +262,11 @@ function view(sess) {
     out.nilai = d.nilai.filter((n) => mine.has(n.k));
     out.hasil = d.hasil.filter((h) => kz.has(h.kuis));
     out.setor = d.setor.filter((s) => !s.mk || mine.has(s.mk));
-    out.tagihan = [];   // data keuangan hanya untuk admin dan mahasiswa yang bersangkutan
+    out.tagihan = [];
     out.jenisBayar = [];
     out.mk = d.mk.map((k) => (mine.has(k.id) ? k : Object.assign({}, k, { utFiles: {} })));
     return out;
   }
-  // mahasiswa
   out.mhs = d.mhs.map((m) => (m.id == me ? m : { id: m.id, nim: m.nim, nama: m.nama, status: m.status }));
   out.dosen = d.dosen.map((x) => ({ id: x.id, nama: x.nama }));
   out.absen = d.absen.filter((a) => a.m == me);
