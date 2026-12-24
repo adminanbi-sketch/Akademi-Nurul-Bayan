@@ -67,7 +67,7 @@ window.SiAkad = window.SiAkad || {};
         unread[ch.ruang] = (unread[ch.ruang] || 0) + 1;
       }
     });
-    return out.map((r) => Object.assign(r, { unread: unread[r.id] || 0 }));
+    return out.map((r) => Object.assign(r, { unread: r.id === (App.S.chat || {}).ruang ? 0 : (unread[r.id] || 0) }));
   }
 
   function renderChat() {
@@ -78,7 +78,15 @@ window.SiAkad = window.SiAkad || {};
 
     if (!aktif) return `<div class="empty">Belum ada ruang chat.</div>`;
 
-    list().forEach((ch) => { if (ch.ruang === aktif) { ch.baca = ch.baca || {}; ch.baca[App.userKey()] = 1; } });
+    // Tandai chat di ruang aktif sebagai dibaca, lalu SIMPAN ke server
+    let adaPerubahan = false;
+    list().forEach((ch) => {
+      if (ch.ruang === aktif) {
+        ch.baca = ch.baca || {};
+        if (!ch.baca[App.userKey()]) { ch.baca[App.userKey()] = 1; adaPerubahan = true; }
+      }
+    });
+    if (adaPerubahan && App.saveData) App.saveData();
 
     const pesan = list().filter((ch) => ch.ruang === aktif).sort((a, b) => (+a.id) - (+b.id));
     const aktifObj = ruangs.find((r) => r.id === aktif) || {};
@@ -173,7 +181,8 @@ window.SiAkad = window.SiAkad || {};
 
   function chatUnread() {
     const k = App.userKey();
-    return list().filter((ch) => canSee(ch) && !(ch.baca && ch.baca[k])).length;
+    const aktif = (App.S.chat || {}).ruang;
+    return list().filter((ch) => canSee(ch) && ch.ruang !== aktif && !(ch.baca && ch.baca[k])).length;
   }
 
   Object.assign(App, { renderChat, chatPilih, chatKirim, hapusChat, chatUnread });
