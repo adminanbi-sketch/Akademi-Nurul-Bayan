@@ -28,9 +28,10 @@ process.on("exit", flushAll);
 ["SIGINT", "SIGTERM"].forEach((s) => process.on(s, () => { flushAll(); process.exit(0); }));
 
 const defaultCfg = () => ({ semester: "", absenAwal: 15, absenAkhir: 15, absenMode: "kode", pertemuan: 10, minHadir: 80, bobot: { tugas: 20, kuis: 20, uts: 30, uas: 30 } });
+// === CHAT === tambah chat: []
 const emptyDb = () => ({
   v: 3, th: "auto", inst: "Akademi Nurul Bayan", empty: true, cfg: defaultCfg(), seq: {},
-  dosen: [], mhs: [], mk: [], absen: [], nilai: [], setor: [], notif: [], kuis: [], hasil: [], info: [], umum: [], latihan: [], baca: [], kamus: [], hafal: {}, jenisBayar: [], tagihan: []
+  dosen: [], mhs: [], mk: [], absen: [], nilai: [], setor: [], notif: [], kuis: [], hasil: [], info: [], umum: [], latihan: [], baca: [], kamus: [], hafal: {}, jenisBayar: [], tagihan: [], chat: []
 });
 
 const dbFile = new JsonFile("db.json", emptyDb);
@@ -45,8 +46,8 @@ try {
   fs.readdirSync(path.join(DATA_DIR, "backups")).sort().slice(0, -14).forEach((f) => fs.unlinkSync(path.join(DATA_DIR, "backups", f)));
 } catch (e) {}
 
-// database lama (sebelum fitur pembayaran) belum punya koleksi baru
-const ensure = (d) => { ["jenisBayar", "tagihan"].forEach((k) => { if (!Array.isArray(d[k])) d[k] = []; }); return d; };
+// database lama (sebelum fitur pembayaran / chat) belum punya koleksi baru
+const ensure = (d) => { ["jenisBayar", "tagihan", "chat"].forEach((k) => { if (!Array.isArray(d[k])) d[k] = []; }); return d; };
 ensure(dbFile.data);
 const db = () => dbFile.data;
 const setDb = (d) => { dbFile.data = d; dbFile.save(); };
