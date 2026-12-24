@@ -3,7 +3,7 @@
 window.SiAkad = window.SiAkad || {};
 
 (function(App) {
-  const COLS = ["dosen", "mhs", "mk", "nilai", "setor", "notif", "kuis", "hasil", "info", "umum", "latihan", "baca", "kamus", "jenisBayar", "tagihan"];
+  const COLS = ["dosen", "mhs", "mk", "nilai", "setor", "notif", "kuis", "hasil", "info", "umum", "latihan", "baca", "kamus", "jenisBayar", "tagihan", "chat"];
   const SCALARS = ["cfg", "inst", "hafal"];
   const keyOf = (col, r) => (col === "nilai" ? `${r.m}|${r.k}|${r.j}` : String(r.id));
   const J = (x) => JSON.stringify(x);
@@ -104,13 +104,38 @@ window.SiAkad = window.SiAkad || {};
     await load(r.db);
     return r.db;
   }
+
+  // === REALTIME === SSE
+  let sse = null;
+  function startSSE() {
+    if (sse || !window.EventSource) return;
+    try {
+      sse = new EventSource("/api/events");
+      sse.addEventListener("chat", (e) => {
+        try {
+          const d = JSON.parse(e.data);
+          if (d.chat && App.db.chat) {
+            const ada = new Set(App.db.chat.map((x) => String(x.id)));
+            let baru = false;
+            d.chat.forEach((ch) => { if (!ada.has(String(ch.id))) { App.db.chat.push(ch); baru = true; } });
+            if (baru && App.softRender) App.softRender();
+          }
+        } catch (err) {}
+      });
+      sse.addEventListener("sync", () => { if (App.S.logged && !document.hidden) run(true); });
+      sse.onerror = () => {};
+    } catch (e) { sse = null; }
+  }
+  function stopSSE() { if (sse) { try { sse.close(); } catch (e) {} sse = null; } }
+
   function startPolling() {
     stopPolling();
     pollId = setInterval(() => { if (!document.hidden) run(true); }, 20000);
     document.addEventListener("visibilitychange", onVis);
+    startSSE();   // === REALTIME ===
   }
   const onVis = () => { if (!document.hidden) run(true); };
-  function stopPolling() { clearInterval(pollId); pollId = null; document.removeEventListener("visibilitychange", onVis); clearTimeout(timer); timer = null; banner(""); }
+  function stopPolling() { clearInterval(pollId); pollId = null; document.removeEventListener("visibilitychange", onVis); clearTimeout(timer); timer = null; banner(""); stopSSE(); } // === REALTIME ===
 
   // Pulihkan seluruh data (admin) -> server
   async function restore(dbObj) {
@@ -119,5 +144,5 @@ window.SiAkad = window.SiAkad || {};
     return r.db;
   }
 
-  Object.assign(App, { api, syncNow: () => run(false), pullNow: () => run(true), scheduleSync: schedule, loadFromServer: pull, startPolling, stopPolling, restoreToServer: restore, softRender });
+  Object.assign(App, { api, syncNow: () => run(false), pullNow: () => run(true), scheduleSync: schedule, loadFromServer: pull, startPolling, stopPolling, restoreToServer: restore, softRender, startSSE, stopSSE });
 })(window.SiAkad);
