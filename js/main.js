@@ -3,15 +3,17 @@ window.SiAkad = window.SiAkad || {};
 
 (function(App) {
   const ROLE_MENUS = {
-    admin: ["dash", "inf", "mhs", "dsn", "idc", "byr", "mk", "materi", "abs", "kz", "uts", "set", "bac", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"],
-    dosen: ["dash", "inf", "mk", "materi", "abs", "kz", "uts", "set", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"],
-    mahasiswa: ["dash", "inf", "psn", "materi", "idc", "byr", "abs", "kz", "uts", "set", "bac", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"]
+    // === CHAT === tambah "chat"
+    admin: ["dash", "inf", "mhs", "dsn", "idc", "byr", "mk", "materi", "abs", "chat", "kz", "uts", "set", "bac", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"],
+    dosen: ["dash", "inf", "mk", "materi", "abs", "chat", "kz", "uts", "set", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"],
+    mahasiswa: ["dash", "inf", "psn", "materi", "chat", "idc", "byr", "abs", "kz", "uts", "set", "bac", "ktb", "arb", "kms", "fil", "lap", "ntf", "cfg"]
   };
 
   const NAV_GROUPS = [
     ["Utama", ["dash", "inf"]],
     ["Data akademik", ["mhs", "dsn", "idc", "byr"]],
-    ["Perkuliahan", ["mk", "materi", "abs", "kz", "uts"]],
+    // === CHAT === tambah "chat" di Perkuliahan
+    ["Perkuliahan", ["mk", "materi", "abs", "chat", "kz", "uts"]],
     ["Pembelajaran", ["psn", "set", "bac", "ktb", "arb", "kms", "fil"]],
     ["Sistem", ["lap", "ntf", "cfg"]]
   ];
@@ -20,7 +22,7 @@ window.SiAkad = window.SiAkad || {};
     dosen: ["dash", "mk", "materi", "abs"],
     mahasiswa: ["dash", "materi", "abs", "uts"]
   };
-  const TAB_LABEL = { mk: "Matkul", abs: "Absensi", uts: "Evaluasi" };
+  const TAB_LABEL = { mk: "Matkul", abs: "Absensi", uts: "Evaluasi", chat: "Chat" }; // === CHAT === label tab
   const ROLE_LABEL = { admin: "Admin Akademik", dosen: "Dosen", mahasiswa: "Mahasiswa" };
   const initials = (n) => String(n || "?").replace(/^(Ustadz|Ust\.|Syaikh|Bpk\.)\s+/i, "").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   try { App.S.collapsed = localStorage.getItem("siakad_side") === "1"; } catch (e) {}
@@ -28,6 +30,8 @@ window.SiAkad = window.SiAkad || {};
   const VIEW_MAP = {
     dash: () => App.renderDashboard(),
     materi: () => App.renderMateri(),
+    // === CHAT ===
+    chat: () => App.renderChat(),
     inf: () => App.renderPengumuman(),
     kz: () => App.renderKuis(),
     bac: () => App.renderBaca(),
@@ -100,7 +104,7 @@ window.SiAkad = window.SiAkad || {};
   function startAutoJoinWatcher() {
     if (autoJoinInterval) clearInterval(autoJoinInterval);
     autoJoinInterval = setInterval(() => {
-      if (App.S.role !== "mahasiswa" && App.S.role !== "dosen") return; 
+      if (App.S.role !== "mahasiswa" && App.S.role !== "dosen") return;
       const now = new Date();
       const daysIndo = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
       const currentDay = daysIndo[now.getDay()];
@@ -108,8 +112,8 @@ window.SiAkad = window.SiAkad || {};
       const todayDate = App.today();
 
       App.db.mk.forEach(k => {
-        if (!k.jadwal || !App.safeUrl(k.zoom)) return; 
-        const parts = k.jadwal.split(','); 
+        if (!k.jadwal || !App.safeUrl(k.zoom)) return;
+        const parts = k.jadwal.split(',');
         if (parts.length < 2) return;
         const dayName = parts[0].trim();
         const timeRange = parts[1].trim().split('-');
@@ -120,7 +124,7 @@ window.SiAkad = window.SiAkad || {};
         if (currentDay === dayName && currentTime >= startTime && currentTime <= endTime) {
           const joinKey = `${todayDate}_${k.id}`;
           if (!joinedClassesToday[joinKey]) {
-            joinedClassesToday[joinKey] = true; 
+            joinedClassesToday[joinKey] = true;
             App.addNotification(`🔔 Kelas ${k.nama} telah dimulai!`, App.S.role === "mahasiswa" ? App.S.me : "staff");
             setTimeout(() => {
               const confirmJoin = confirm(`[AUTO-JOIN] Kelas "${k.nama}" sedang berlangsung.\n\nKlik OK untuk membuka Zoom.`);
@@ -132,7 +136,7 @@ window.SiAkad = window.SiAkad || {};
           }
         }
       });
-    }, 10000); 
+    }, 10000);
   }
 
   // --- FUNGSI UTAMA ---
@@ -182,6 +186,8 @@ window.SiAkad = window.SiAkad || {};
     if (!allowedMenus.includes(App.S.v)) App.S.v = "dash";
 
     const unreadCount = App.unreadCount();
+    // === CHAT === jumlah belum dibaca
+    const chatUnread = App.chatUnread ? App.chatUnread() : 0;
     const currentNav = filteredNavs.find((n) => n[0] === App.S.v) || filteredNavs[0];
     const viewFn = VIEW_MAP[App.S.v] || VIEW_MAP.dash;
     const E = App.escapeHtml;
@@ -200,6 +206,7 @@ window.SiAkad = window.SiAkad || {};
       <button class="nav ${App.S.v === n[0] ? "on" : ""}" onclick="go('${n[0]}')" title="${n[2]}">
         <span class="nav-icon">${n[1]}</span><span class="nav-text">${n[2]}</span>
         ${n[0] === "ntf" && unreadCount ? `<span class="tag">${unreadCount}</span>` : ""}
+        ${n[0] === "chat" && chatUnread ? `<span class="tag">${chatUnread}</span>` : ""}
       </button>`;
     const navHtml = NAV_GROUPS.map(([label, keys]) => {
       const items = filteredNavs.filter((n) => keys.includes(n[0]) && n[0] !== "arb");
@@ -264,7 +271,7 @@ window.SiAkad = window.SiAkad || {};
     (App.afterRender || []).forEach((f) => { try { f(); } catch (e) { console.error(e); } });
   }
 
-  const ICON_KEY = { dash: "dash", mhs: "mhs", mk: "mk", materi: "mat", abs: "abs", uts: "uts" };
+  const ICON_KEY = { dash: "dash", mhs: "mhs", mk: "mk", materi: "mat", abs: "abs", uts: "uts", chat: "chat" }; // === CHAT ===
   const iconKey = (k) => ICON_KEY[k] || "dash";
 
   function startClock() {
@@ -273,7 +280,7 @@ window.SiAkad = window.SiAkad || {};
       const dateEls = document.querySelectorAll("#sidebar-date");
       const prayerNameEls = document.querySelectorAll("#next-prayer-name");
       const countdownEls = document.querySelectorAll("#prayer-countdown");
-      
+
       if (clockEls.length === 0) {
         clearInterval(clockInterval); return;
       }
@@ -282,7 +289,7 @@ window.SiAkad = window.SiAkad || {};
       const h = now.getHours().toString().padStart(2, '0');
       const m = now.getMinutes().toString().padStart(2, '0');
       const s = now.getSeconds().toString().padStart(2, '0');
-      
+
       const days = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
       const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];
       const dateStr = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
