@@ -1,6 +1,4 @@
 // js/views/chat.js - Chat internal: kelas per MK, DM dosen<->mahasiswa, DM admin<->user.
-// Data: db.chat = [{ id, ruang, dari, role, nama, isi, d, w, baca:{userKey:1} }]
-// ruang: "mk:<id>" | "dm:<idA>:<idB>" | "admin:mhs:<id>" | "admin:dosen:<id>" | "admin:umum"
 window.SiAkad = window.SiAkad || {};
 
 (function (App) {
@@ -11,10 +9,10 @@ window.SiAkad = window.SiAkad || {};
     if (App.S.role === "dosen") { const d = (App.db.dosen || []).find((x) => x.id == App.S.me); return d ? d.nama : "Dosen"; }
     const m = App.getMhs ? App.getMhs(App.S.me) : null; return m ? m.nama : "Mahasiswa";
   };
+  const isAdmin = () => App.S.role === "admin";
 
-  // ---------- visibilitas ----------
   function canSee(ch) {
-    if (App.S.role === "admin") return true;
+    if (isAdmin()) return true;
     const r = String(ch.ruang || ""), me = App.S.me;
     if (r.startsWith("mk:")) return (App.db.mk || []).some((k) => k.id == +r.slice(3));
     if (r.startsWith("dm:")) { const p = r.split(":"); return String(me) === p[1] || String(me) === p[2]; }
@@ -24,7 +22,6 @@ window.SiAkad = window.SiAkad || {};
     return false;
   }
 
-  // ---------- daftar ruang ----------
   function ruangList() {
     const out = [];
     const me = App.S.me, role = App.S.role;
@@ -73,14 +70,13 @@ window.SiAkad = window.SiAkad || {};
     return out.map((r) => Object.assign(r, { unread: unread[r.id] || 0 }));
   }
 
-  // ---------- render ----------
   function renderChat() {
     const st = (App.S.chat = App.S.chat || { ruang: null });
     const ruangs = ruangList();
     const aktif = st.ruang && ruangs.find((r) => r.id === st.ruang) ? st.ruang : (ruangs[0] ? ruangs[0].id : null);
     st.ruang = aktif;
 
-    if (!aktif) return `<div class="empty">Belum ada ruang chat. (mk: ${(App.db.mk || []).length}, mhs: ${(App.db.mhs || []).length}, dosen: ${(App.db.dosen || []).length})</div>`;
+    if (!aktif) return `<div class="empty">Belum ada ruang chat.</div>`;
 
     list().forEach((ch) => { if (ch.ruang === aktif) { ch.baca = ch.baca || {}; ch.baca[App.userKey()] = 1; } });
 
@@ -103,11 +99,12 @@ window.SiAkad = window.SiAkad || {};
           <div id="chat-pesan" class="chat-pesan">
             ${pesan.length ? pesan.map((ch) => {
               const saya = ch.dari === App.userKey();
+              const bolehHapus = saya || isAdmin();
               return `<div class="chat-row ${saya ? "me" : "them"}">
                 <div class="chat-bubble ${saya ? "me" : "them"}">
                   ${!saya ? `<div class="chat-from">${E(ch.nama || ch.role)}</div>` : ""}
                   <div class="chat-isi">${E(ch.isi)}</div>
-                  <div class="chat-meta">${E(ch.d || "")} ${E(ch.w || "")}</div>
+                  <div class="chat-meta">${E(ch.d || "")} ${E(ch.w || "")}${bolehHapus ? ` <button class="chat-del" onclick="hapusChat(${+ch.id})" title="Hapus pesan">🗑️</button>` : ""}</div>
                 </div>
               </div>`;
             }).join("") : `<div class="empty-s">Belum ada pesan. Mulai percakapan.</div>`}
@@ -123,6 +120,15 @@ window.SiAkad = window.SiAkad || {};
   }
 
   function chatPilih(id) { App.S.chat = Object.assign({}, App.S.chat, { ruang: id }); App.renderApp(); }
+
+  function hapusChat(id) {
+    const ch = list().find((x) => x.id == id); if (!ch) return;
+    if (!(ch.dari === App.userKey() || isAdmin())) return;
+    if (!confirm("Hapus pesan ini?")) return;
+    App.db.chat = list().filter((x) => x.id != id);
+    App.saveData();
+    App.renderApp();
+  }
 
   function chatKirim() {
     const el = document.getElementById("chat-in");
@@ -140,7 +146,6 @@ window.SiAkad = window.SiAkad || {};
     list().push(pesan);
     App.saveData();
 
-    // Notifikasi untuk penerima
     if (App.addNotification) {
       if (ruang.startsWith("dm:")) {
         const p = ruang.split(":");
@@ -171,5 +176,5 @@ window.SiAkad = window.SiAkad || {};
     return list().filter((ch) => canSee(ch) && !(ch.baca && ch.baca[k])).length;
   }
 
-  Object.assign(App, { renderChat, chatPilih, chatKirim, chatUnread });
+  Object.assign(App, { renderChat, chatPilih, chatKirim, hapusChat, chatUnread });
 })(window.SiAkad);
