@@ -24,6 +24,15 @@ const MIME = {
 const PUBLIC_DIRS = ["css", "js", "img", "data"];
 const SEC_HEADERS = { "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN", "Referrer-Policy": "same-origin", "Permissions-Policy": "microphone=(self)" };
 
+// === REALTIME === koneksi SSE aktif
+const sseClients = new Set();
+function sseBroadcast(event, data) {
+  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const c of sseClients) {
+    try { c.res.write(payload); } catch (e) { sseClients.delete(c); }
+  }
+}
+
 const ipOf = (req) => (TRUST_PROXY && String(req.headers["x-forwarded-for"] || "").split(",")[0].trim()) || req.socket.remoteAddress || "?";
 const isHttps = (req) => process.env.COOKIE_SECURE === "1" || (TRUST_PROXY && req.headers["x-forwarded-proto"] === "https") || !!req.socket.encrypted;
 
@@ -59,6 +68,24 @@ async function api(req, res, url) {
   }
   if (!sess) throw new HttpError(401, "Silakan masuk terlebih dahulu.");
 
+  // === REALTIME === SSE: koneksi panjang untuk push chat
+  if (p === "/api/events" && m === "GET") {
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "Connection": "keep-alive",
+      "X-Accel-Buffering": "no"
+    });
+    res.write(`event: hello\ndata: ${JSON.stringify({ role: sess.role, me: sess.me })}\n\n`);
+    const client = { res, sess, id: Date.now() + Math.random() };
+    sseClients.add(client);
+    const ping = setInterval(() => { try { res.write(": ping\n\n"); } catch (e) {} }, 25000);
+    const cleanup = () => { clearInterval(ping); sseClients.delete(client); };
+    req.on("close", cleanup);
+    req.on("error", cleanup);
+    return;
+  }
+
   if (p === "/api/logout" && m === "POST") { auth.logout(sess.sid); return send(res, 200, { ok: true }, { "Set-Cookie": auth.sessionCookie("", isHttps(req), 0) }); }
 
   // --- data ---
@@ -66,6 +93,11 @@ async function api(req, res, url) {
     const b = await json();
     if (b && b.data) sync.apply(sess, b);
     auth.pruneAccounts();
+    // === REALTIME === broadcast chat yang baru dikirim
+    if (b && b.data && Array.isArray(b.data.chat)) {
+      const baru = b.data.chat.map((c) => ({ id: c.id, ruang: c.ruang, isi: c.isi, nama: c.nama, dari: c.dari, role: c.role, d: c.d, w: c.w, baca: c.baca || {} }));
+      sseBroadcast("chat", { chat: baru });
+    }
     return send(res, 200, { db: sync.view(sess), ms: Date.now() });
   }
   if (p === "/api/restore" && m === "POST") {
@@ -73,7 +105,7 @@ async function api(req, res, url) {
     const b = await json(60 * 1048576), inc = b && b.db;
     if (!inc || !Array.isArray(inc.mhs) || !Array.isArray(inc.mk)) throw new HttpError(400, "Format data tidak valid.");
     const d = Object.assign(store.emptyDb(), inc);
-    ["dosen", "mhs", "mk", "absen", "nilai", "setor", "notif", "kuis", "hasil", "info", "umum", "latihan", "baca", "kamus", "matan", "jenisBayar", "tagihan"].forEach((k) => { if (!Array.isArray(d[k])) d[k] = []; });
+    ["dosen", "mhs", "mk", "absen", "nilai", "setor", "notif", "kuis", "hasil", "info", "umum", "latihan", "baca", "kamus", "matan", "jenisBayar", "tagihan", "chat"].forEach((k) => { if (!Array.isArray(d[k])) d[k] = []; });
     d.cfg = Object.assign(store.defaultCfg(), d.cfg || {}); d.cfg.bobot = Object.assign(store.defaultCfg().bobot, d.cfg.bobot || {});
     if (!d.hafal || typeof d.hafal !== "object" || Array.isArray(d.hafal)) d.hafal = {};
     d.empty = false; delete d.th; d.th = "auto";
