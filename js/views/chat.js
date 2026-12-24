@@ -82,13 +82,12 @@ window.SiAkad = window.SiAkad || {};
 
     if (!aktif) return `<div class="empty">Belum ada ruang chat. (mk: ${(App.db.mk || []).length}, mhs: ${(App.db.mhs || []).length}, dosen: ${(App.db.dosen || []).length})</div>`;
 
-    // tandai sudah dibaca saat dibuka
     list().forEach((ch) => { if (ch.ruang === aktif) { ch.baca = ch.baca || {}; ch.baca[App.userKey()] = 1; } });
 
     const pesan = list().filter((ch) => ch.ruang === aktif).sort((a, b) => (+a.id) - (+b.id));
     const aktifObj = ruangs.find((r) => r.id === aktif) || {};
 
-    return `
+    const html = `
       <div class="chat-wrap">
         <div class="chat-rooms">
           <div class="chat-rooms-title">Ruang (${ruangs.length})</div>
@@ -108,44 +107,4 @@ window.SiAkad = window.SiAkad || {};
                 <div class="chat-bubble ${saya ? "me" : "them"}">
                   ${!saya ? `<div class="chat-from">${E(ch.nama || ch.role)}</div>` : ""}
                   <div class="chat-isi">${E(ch.isi)}</div>
-                  <div class="chat-meta">${E(ch.d || "")} ${E(ch.w || "")}</div>
-                </div>
-              </div>`;
-            }).join("") : `<div class="empty-s">Belum ada pesan. Mulai percakapan.</div>`}
-          </div>
-          <div class="chat-compose">
-            <input id="chat-in" placeholder="Tulis pesan..." onkeydown="if(event.key==='Enter')chatKirim()">
-            <button class="btn" onclick="chatKirim()">Kirim</button>
-          </div>
-        </div>
-      </div>`;
-  }
-
-  function chatPilih(id) { App.S.chat = Object.assign({}, App.S.chat, { ruang: id }); App.renderApp(); }
-
-  function chatKirim() {
-    const el = document.getElementById("chat-in");
-    if (!el) return;
-    const isi = el.value.trim();
-    if (!isi) return;
-    const ruang = (App.S.chat || {}).ruang;
-    if (!ruang) return;
-    const pesan = {
-      id: App.nextId(list()),
-      ruang, dari: App.userKey(), role: App.S.role,
-      nama: namaSaya(), isi,
-      d: App.today(), w: App.timeNow(), baca: {}
-    };
-    list().push(pesan);
-    App.saveData();
-    el.value = "";
-    App.renderApp();
-  }
-
-  function chatUnread() {
-    const k = App.userKey();
-    return list().filter((ch) => canSee(ch) && !(ch.baca && ch.baca[k])).length;
-  }
-
-  Object.assign(App, { renderChat, chatPilih, chatKirim, chatUnread });
-})(window.SiAkad);
+                  <div class="chat-meta">${E(ch
