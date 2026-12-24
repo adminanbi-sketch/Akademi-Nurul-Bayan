@@ -322,3 +322,29 @@ window.SiAkad = window.SiAkad || {};
     App.saveData();
   };
 })(window.SiAkad);
+// === FIX NOTIF & UNREAD: kunci baca konsisten dengan server ===
+(function (App) {
+  App.userKey = () => App.S.role + ":" + App.S.me;
+
+  App.notifVisible = (n) => {
+    if (!n) return false;
+    if (n.to === "all" || n.to === undefined) return true;
+    if (n.to === "staff") return App.S.role === "admin" || App.S.role === "dosen";
+    return String(n.to) === String(App.S.me);
+  };
+
+  App.notifUnread = (n) => {
+    if (!App.notifVisible(n)) return false;
+    const k = App.userKey();
+    return !(n.rb && n.rb[k]);
+  };
+
+  App.unreadCount = () => (App.db.notif || []).filter((n) => App.notifUnread(n)).length;
+
+  App.markAllRead = () => {
+    (App.db.notif || []).forEach((n) => {
+      if (App.notifVisible(n)) { n.rb = n.rb || {}; n.rb[App.userKey()] = 1; }
+    });
+    App.saveData();
+  };
+})(window.SiAkad);
