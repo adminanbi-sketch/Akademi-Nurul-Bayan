@@ -1746,3 +1746,11 @@ html[dir="rtl"] .lg-lang { justify-content: flex-start; }
   cursor: pointer;
 }
 .nav-fold-ic { opacity: .6; font-size: 12px; }
+/* Hapus chat & notif */
+.chat-meta { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.chat-del {
+  background: transparent; border: 0; cursor: pointer; padding: 0 2px;
+  font-size: 12px; opacity: .7; color: inherit;
+}
+.chat-del:hover { opacity: 1; }
+.nt .btn.d.s { padding: 2px 6px; font-size: 12px; }
